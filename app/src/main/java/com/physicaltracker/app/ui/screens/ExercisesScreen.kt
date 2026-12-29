@@ -34,6 +34,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.PermMedia
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -70,21 +72,30 @@ fun ExercisesScreen(
     state: TrackerUiState,
     onCreateCustom: (String, String, String, SetMode, Boolean) -> Unit,
     onQuickAddToWorkout: (Exercise) -> Unit,
+    onToggleFavourite: (String) -> Unit,
     onAttachMedia: (String, Uri?) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val c = TrackerTheme.colors
     var query by remember { mutableStateOf("") }
     var selectedPart by remember { mutableStateOf("All") }
+    var selectedEquipment by remember { mutableStateOf("All") }
+    var favouritesOnly by remember { mutableStateOf(false) }
     var showCreate by remember { mutableStateOf(false) }
     var detailExercise by remember { mutableStateOf<Exercise?>(null) }
 
+    val favIds = state.settings.favouriteExerciseIds
     val bodyParts = remember(state.exercises) {
         listOf("All") + state.exercises.map { it.bodyPart }.distinct().sorted()
     }
-    val filtered = remember(state.exercises, query, selectedPart) {
+    val equipmentTypes = remember(state.exercises) {
+        listOf("All") + state.exercises.map { it.equipment }.distinct().sorted()
+    }
+    val filtered = remember(state.exercises, query, selectedPart, selectedEquipment, favouritesOnly, favIds) {
         state.exercises.filter { ex ->
-            (selectedPart == "All" || ex.bodyPart == selectedPart) &&
+            (!favouritesOnly || favIds.contains(ex.id)) &&
+                (selectedPart == "All" || ex.bodyPart == selectedPart) &&
+                (selectedEquipment == "All" || ex.equipment == selectedEquipment) &&
                 (query.isBlank() || ex.name.contains(query, ignoreCase = true) ||
                     ex.primaryMuscle.contains(query, ignoreCase = true) ||
                     ex.equipment.contains(query, ignoreCase = true))
@@ -133,6 +144,22 @@ fun ExercisesScreen(
 
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                item {
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(if (favouritesOnly) c.accent else c.surface)
+                            .border(0.75.dp, c.hairline, CircleShape)
+                            .clickable(role = Role.Tab) { favouritesOnly = !favouritesOnly }
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            if (favIds.isEmpty()) "★ Saved" else "★ Saved (${favIds.size})",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (favouritesOnly) c.onAccent else c.labelSecondary
+                        )
+                    }
+                }
                 items(bodyParts) { part ->
                     val selected = selectedPart == part
                     Box(
@@ -149,7 +176,26 @@ fun ExercisesScreen(
             }
         }
 
+        item {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(equipmentTypes) { equip ->
+                    val selected = selectedEquipment == equip
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(if (selected) c.accentSoft else c.surface)
+                            .border(0.75.dp, if (selected) c.accent.copy(alpha = 0.45f) else c.hairline, CircleShape)
+                            .clickable(role = Role.Tab) { selectedEquipment = equip }
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Text(equip, style = MaterialTheme.typography.labelSmall, color = if (selected) c.accentText else c.labelMuted)
+                    }
+                }
+            }
+        }
+
         items(filtered, key = { it.id }) { ex ->
+            val isFav = favIds.contains(ex.id)
             CardShell(
                 padding = 14.dp,
                 onClick = { detailExercise = ex }
@@ -157,7 +203,7 @@ fun ExercisesScreen(
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     ExerciseFormGuide(exercise = ex, compact = true)
                     Column(modifier = Modifier.weight(1f)) {
@@ -171,6 +217,20 @@ fun ExercisesScreen(
                             if (state.exerciseMediaUris.containsKey(ex.id)) add("Media")
                         }
                         Text(tags.joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = c.labelMuted)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .clickable(role = Role.Button) { onToggleFavourite(ex.id) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            if (isFav) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                            contentDescription = if (isFav) "Remove ${ex.name} from saved" else "Save ${ex.name}",
+                            tint = if (isFav) c.warning else c.labelMuted,
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
                     Box(
                         modifier = Modifier

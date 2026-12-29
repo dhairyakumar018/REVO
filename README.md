@@ -7,7 +7,7 @@
     <img src="https://img.shields.io/badge/platform-Android%208.0%2B%20(API%2026--35)-A3E635?style=flat-square&labelColor=0B0D11" alt="Android 8.0+" />
     <img src="https://img.shields.io/badge/stack-Kotlin%20%2B%20Jetpack%20Compose-38BDF8?style=flat-square&labelColor=0B0D11" alt="Kotlin and Jetpack Compose" />
     <img src="https://img.shields.io/badge/network-Offline--Only%20(FOSS)-2EE67D?style=flat-square&labelColor=0B0D11" alt="Offline-Only FOSS" />
-    <img src="https://img.shields.io/badge/tests-59%20passing-2EE67D?style=flat-square&labelColor=0B0D11" alt="59 passing unit tests" />
+    <img src="https://img.shields.io/badge/tests-62%20passing-2EE67D?style=flat-square&labelColor=0B0D11" alt="62 passing unit tests" />
     <img src="https://img.shields.io/badge/license-AGPL--3.0--or--later-FF4D8D?style=flat-square&labelColor=0B0D11" alt="AGPL-3.0-or-later" />
   </p>
 
@@ -32,8 +32,9 @@
   - Live listener attaches **only** while the app is visible (`ON_RESUME..ON_PAUSE`).
   - Periodic background sync runs via `WorkManager` (15-min platform minimum) using the hardware cumulative counter and reboot-safe delta tracking (`elapsedRealtime()` + counter-decrease detection).
 - **Clean Fresh Start** — Ships with **0 workouts, 0 bodyweight logs, 0 steps, 0 streaks, and an empty Plan** — only the original 24-exercise catalogue is preloaded so you start with your own real data.
-- **End-to-End Strength Tracking** — Starter templates (`PPL`, `Upper/Lower`) on demand, live workout logging (sets, load, reps/seconds, warm-up toggle, RIR/RPE, optional auto-start adjustable rest countdown timer `15s–600s` with mid-workout on/off toggle), in-workout **barbell plate calculator** (`20 kg` / `15 kg` / `45 lb` / `35 lb` bars), progression policies (`linear`, `greyskull`, `double`, `steady`, `time`), 7-formula + weighted-ensemble 1RM estimation, quarter-unit integer plate solver, bodyweight interpolation & 21-day OLS weekly rate, and weekly streaks with freezes.
-- **Original Offline Exercise Form Guides** — Tapping any exercise opens a clean 2-phase animated geometric form diagram (play/pause) with step-by-step form cues, plus optional **user-supplied local photo/video attachment** via Android's Storage Access Framework (`ACTION_OPEN_DOCUMENT`).
+- **Custom Routine Builder & Gym-Floor Controls** — Create, edit, and delete custom routines (per-exercise sets, reps/seconds, starting weight, progression policy), optional `PPL`/`Upper-Lower` starter templates on demand, keep-screen-awake during active workouts, remove exercises mid-session, live PR indicator above prior bests, 7-formula + weighted-ensemble 1RM estimation, quarter-unit integer plate solver, bodyweight interpolation & 21-day OLS weekly rate, and weekly streaks with freezes.
+- **Muscle Recovery (est.) & 16-Week Consistency Heatmap** — Exponential half-life recovery estimates from real logged working sets (24h core/small, 30h upper, 48h lower) plus a GitHub-style 16-week workout consistency grid in `Stats → Overview`.
+- **Exercise Favourites & Equipment Filters** — Filter the exercise catalogue by body part, equipment, or locally saved favourites (`★ Saved`), plus original 2-phase animated geometric form diagrams and optional **user-supplied local photo/video attachment** via Android's Storage Access Framework (`ACTION_OPEN_DOCUMENT`).
 - **Strictly Separated Local Data & Safe Backups** — Separate Room table groups (`gym_*` vs. `step_*`), custom daily step goal (`0–100,000` steps), full JSON backup/restore with **two-step preview & overwrite confirmation dialog** (no automatic cloud upload), and RFC 4180 formula-safe CSV exports for **workouts, bodyweight, and steps**.
 - **FOSS Offline-by-Design** — Default `foss` flavor includes **no `INTERNET` permission**, **no `ACCESS_NETWORK_STATE`**, **no `POST_NOTIFICATIONS`**, **no `FOREGROUND_SERVICE_HEALTH`**, and zero Google Play Services.
 
@@ -47,7 +48,7 @@
 
 | Module | Responsibility |
 |---|---|
-| **`:core`** (pure Kotlin JVM, zero Android deps) | `gym/` (`OneRmCalculator`, `PersonalRecords`, `ProgressionEngine`, `PlateCalculator`, `ActiveWorkoutDraft`, `BodyweightAnalytics`, `WorkoutStreak`, `StarterCatalogue`), `steps/` (`StepCounterEngine`, `StepBaselineReducer`, `DailyActivityCalculator`, `StepMetrics`, `StepReports`, `FakeStepSensor`), `report/` (`WeeklyActivityReport`), `backup/` (`CsvCodec`, `JsonBackupCodec`, `BackupPreview`). |
+| **`:core`** (pure Kotlin JVM, zero Android deps) | `gym/` (`OneRmCalculator`, `PersonalRecords`, `MuscleRecovery`, `ProgressionEngine`, `PlateCalculator`, `ActiveWorkoutDraft`, `BodyweightAnalytics`, `WorkoutStreak`, `StarterCatalogue`), `steps/` (`StepCounterEngine`, `StepBaselineReducer`, `DailyActivityCalculator`, `StepMetrics`, `StepReports`, `FakeStepSensor`), `report/` (`WeeklyActivityReport`), `backup/` (`CsvCodec`, `JsonBackupCodec`, `BackupPreview`). |
 | **`:app`** (Kotlin, Jetpack Compose, Material 3, Room v2, DataStore, WorkManager) | Compose screens (`Today`, `Plan`, `ActiveWorkout`, `Stats`, `Exercises`, `Settings`), animated `ActivityHeartRings` & `ExerciseFormGuide` canvases, `StepSyncManager` + `StepSyncWorker`, `BootReceiver`, `MidnightRolloverReceiver`, and Home Screen widgets (`CompactStepWidgetProvider`, `RingStepWidgetProvider`). |
 
 See [docs/source-audit-and-licenses.md](docs/source-audit-and-licenses.md) for the full upstream reference audit (`openGym` and `Stepsy`) and architecture notes, and [docs/superpowers/plans/2026-12-30-physical-tracker-android.md](docs/superpowers/plans/2026-12-30-physical-tracker-android.md) for the phased build plan.
@@ -105,7 +106,7 @@ adb exec-out screencap -p > docs\screenshots\exercises.png
 adb install -r app\build\outputs\apk\foss\debug\app-foss-debug.apk
 ```
 
-### Verified Test Suite (`59` tests, `0` failures, `0` errors)
+### Verified Test Suite (`62` tests, `0` failures, `0` errors)
 
 | Test Suite | Tests | Status |
 |---|---:|---|
@@ -117,6 +118,7 @@ adb install -r app\build\outputs\apk\foss\debug\app-foss-debug.apk
 | `core: PersonalRecordsTest` | 4 | PASS |
 | `core: PlateCalculatorTest` | 4 | PASS |
 | `core: StepMetricsAndReportsTest` | 4 | PASS |
+| `core: MuscleRecoveryTest` | 3 | PASS |
 | `core: WeeklyActivityReportTest` | 3 | PASS |
 | `core: BodyweightAnalyticsTest` | 3 | PASS |
 | `core: DailyActivityCalculatorTest` | 3 | PASS |

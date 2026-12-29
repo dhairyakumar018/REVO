@@ -341,6 +341,14 @@ class TrackerViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun removeExerciseFromActive(entryIdx: Int) {
+        val cur = _activeWorkout.value ?: return
+        if (entryIdx !in cur.entries.indices) return
+        val updated = cur.entries.filterIndexed { i, _ -> i != entryIdx }
+        val nextIdx = cur.selectedExerciseIdx.coerceIn(0, (updated.size - 1).coerceAtLeast(0))
+        setActiveAndPersist(cur.copy(entries = updated, selectedExerciseIdx = nextIdx))
+    }
+
     fun addSetToEntry(entryIdx: Int) {
         val cur = _activeWorkout.value ?: return
         val entries = cur.entries.toMutableList()
@@ -468,6 +476,19 @@ class TrackerViewModel(application: Application) : AndroidViewModel(application)
     fun saveRoutine(routine: Routine) = viewModelScope.launch(Dispatchers.IO) {
         gymDao.upsertRoutine(routine.toEntity())
         _statusBanner.value = "Saved routine ${routine.name}"
+    }
+
+    fun deleteRoutine(routineId: String) = viewModelScope.launch(Dispatchers.IO) {
+        val sch = uiState.value.schedule
+        sch.filter { it.value == routineId }.keys.forEach { dow ->
+            gymDao.clearScheduleDay(dow)
+        }
+        gymDao.deleteRoutine(routineId)
+        _statusBanner.value = "Deleted routine"
+    }
+
+    fun toggleFavouriteExercise(exerciseId: String) = viewModelScope.launch {
+        prefs.toggleFavouriteExercise(exerciseId)
     }
 
     fun logBodyweight(weight: Double, date: String = todayIso, note: String = "") {

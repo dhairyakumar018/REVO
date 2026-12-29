@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.physicaltracker.core.gym.EffortScale
 import com.physicaltracker.core.gym.FreezeRule
@@ -38,6 +39,7 @@ data class AppSettings(
     val accentKey: String = "lime",
     val themeMode: String = "dark",
     val activeWorkoutDraftJson: String = "",
+    val favouriteExerciseIds: Set<String> = emptySet(),
     val seededSyntheticData: Boolean = false,
     val purgedLegacySampleData: Boolean = false,
     val currentDate: String = "",
@@ -67,6 +69,7 @@ class PreferencesRepository(private val context: Context) {
         val ACCENT_KEY = stringPreferencesKey("accent_key")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val ACTIVE_WORKOUT_DRAFT_JSON = stringPreferencesKey("active_workout_draft_json")
+        val FAVOURITE_EXERCISES = stringSetPreferencesKey("favourite_exercises")
         val SEEDED_SYNTHETIC = booleanPreferencesKey("seeded_synthetic")
         val PURGED_LEGACY_SAMPLE = booleanPreferencesKey("purged_legacy_sample_v2")
         val CURRENT_DATE = stringPreferencesKey("current_date")
@@ -96,6 +99,7 @@ class PreferencesRepository(private val context: Context) {
             accentKey = p[Keys.ACCENT_KEY] ?: "lime",
             themeMode = p[Keys.THEME_MODE] ?: "dark",
             activeWorkoutDraftJson = p[Keys.ACTIVE_WORKOUT_DRAFT_JSON] ?: "",
+            favouriteExerciseIds = p[Keys.FAVOURITE_EXERCISES] ?: emptySet(),
             seededSyntheticData = p[Keys.SEEDED_SYNTHETIC] ?: false,
             purgedLegacySampleData = p[Keys.PURGED_LEGACY_SAMPLE] ?: false,
             currentDate = p[Keys.CURRENT_DATE] ?: "",
@@ -129,6 +133,10 @@ class PreferencesRepository(private val context: Context) {
     suspend fun saveActiveWorkoutDraftJson(json: String) = context.settingsStore.edit {
         if (json.isBlank()) it.remove(Keys.ACTIVE_WORKOUT_DRAFT_JSON)
         else it[Keys.ACTIVE_WORKOUT_DRAFT_JSON] = json
+    }
+    suspend fun toggleFavouriteExercise(exerciseId: String) = context.settingsStore.edit { prefs ->
+        val cur = prefs[Keys.FAVOURITE_EXERCISES] ?: emptySet()
+        prefs[Keys.FAVOURITE_EXERCISES] = if (cur.contains(exerciseId)) cur - exerciseId else cur + exerciseId
     }
     suspend fun markSeeded() = context.settingsStore.edit { it[Keys.SEEDED_SYNTHETIC] = true }
     suspend fun markLegacySampleDataPurged() = context.settingsStore.edit { it[Keys.PURGED_LEGACY_SAMPLE] = true }

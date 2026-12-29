@@ -39,6 +39,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -81,6 +83,7 @@ fun ActiveWorkoutScreen(
     onAddSet: (Int) -> Unit,
     onRemoveSet: (Int, Int) -> Unit,
     onAddExercise: (Exercise) -> Unit,
+    onRemoveExercise: (Int) -> Unit,
     onToggleAutoStartRest: (Boolean) -> Unit,
     onAdjustRest: (Int) -> Unit,
     onToggleRestPause: () -> Unit,
@@ -91,6 +94,14 @@ fun ActiveWorkoutScreen(
     val c = TrackerTheme.colors
     var showPicker by remember { mutableStateOf(false) }
     var showPlates by remember { mutableStateOf(false) }
+
+    // Keep screen awake on the gym floor while an active workout is open
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val prev = view.keepScreenOn
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = prev }
+    }
 
     val totalSets = active.entries.sumOf { it.sets.size }
     val doneSets = active.entries.sumOf { e -> e.sets.count { it.done } }
@@ -262,10 +273,39 @@ fun ActiveWorkoutScreen(
                                         color = if (autoStartRest) c.accentText else c.labelMuted
                                     )
                                 }
+                                IconButton(
+                                    onClick = { onRemoveExercise(entryIdx) },
+                                    modifier = Modifier.size(30.dp)
+                                ) {
+                                    Icon(Icons.Rounded.DeleteOutline, contentDescription = "Remove ${entry.exerciseName}", tint = c.labelMuted, modifier = Modifier.size(18.dp))
+                                }
                             }
                         }
                         val prevEntry = remember(entry.exerciseId, allWorkouts) {
                             PersonalRecords.previousPerformanceFor(entry.exerciseId, allWorkouts)
+                        }
+                        val priorBest = remember(entry.exerciseId, allWorkouts) {
+                            PersonalRecords.allTimeBestFor(entry.exerciseId, allWorkouts)
+                        }
+                        val hitLivePr = remember(entry, priorBest) {
+                            if (priorBest == null) false
+                            else entry.sets.any { s ->
+                                if (!s.done || s.phase != SetPhase.WORK) false
+                                else if (entry.mode == SetMode.TIME) {
+                                    val pb = priorBest.bestDurationSec
+                                    pb != null && (s.seconds ?: 0) > pb
+                                } else if (!entry.assisted && entry.mode == SetMode.REPS) {
+                                    val mw = priorBest.maxWeight
+                                    mw != null && (s.weight ?: 0.0) > mw + 0.01 && (s.reps ?: 0) > 0
+                                } else false
+                            }
+                        }
+                        if (hitLivePr) {
+                            Text(
+                                "★ New PR above your prior best!",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = c.accentText
+                            )
                         }
                         if (prevEntry != null) {
                             val prevSummary = prevEntry.sets.filter { it.done }.take(4).joinToString(" · ") { s ->

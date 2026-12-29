@@ -68,10 +68,13 @@ import com.physicaltracker.app.ui.components.LineTrendChart
 import com.physicaltracker.app.ui.components.MiniBarChart
 import com.physicaltracker.app.ui.theme.TrackerTheme
 import com.physicaltracker.core.gym.BodyweightAnalytics
+import com.physicaltracker.core.gym.MuscleRecovery
+import com.physicaltracker.core.gym.MuscleRecoveryState
 import com.physicaltracker.core.gym.OneRmCalculator
 import com.physicaltracker.core.gym.PersonalRecordEvent
 import com.physicaltracker.core.gym.PersonalRecords
 import com.physicaltracker.core.gym.PrKind
+import com.physicaltracker.core.gym.RecoveryStatus
 import com.physicaltracker.core.gym.SetMode
 import com.physicaltracker.core.gym.SetPhase
 import com.physicaltracker.core.gym.Workout
@@ -171,6 +174,13 @@ fun StatsScreen(
     }
     val stepsByDate = remember(effectiveStepDays) {
         effectiveStepDays.associate { it.date to it.steps }
+    }
+    val exerciseMap = remember(state.exercises) { state.exercises.associateBy { it.id } }
+    val recoveryStates = remember(state.workouts, exerciseMap) {
+        MuscleRecovery.compute(state.workouts, exerciseMap)
+    }
+    val workoutsCountByDate = remember(state.workouts) {
+        state.workouts.groupingBy { it.date }.eachCount()
     }
 
     LazyColumn(
@@ -422,6 +432,16 @@ fun StatsScreen(
                         }.orEmpty(),
                         onOpenWorkout = { detailWorkout = it }
                     )
+                }
+
+                // === 3b. MUSCLE RECOVERY (EST.) ===
+                item {
+                    MuscleRecoveryCard(states = recoveryStates)
+                }
+
+                // === 3c. 16-WEEK TRAINING HEATMAP ===
+                item {
+                    TrainingHeatmapCard(today = today, workoutsCountByDate = workoutsCountByDate)
                 }
 
                 // === 4. FULL BROWSABLE WORKOUT HISTORY ===
@@ -1076,4 +1096,126 @@ private fun formatPrEvent(pr: PersonalRecordEvent, unitLabel: String): String {
         PrKind.EST_1RM -> String.format(Locale.getDefault(), "%.1f %s e1RM", pr.value, unitLabel)
     }
     return "${pr.exerciseName}: ${pr.kind.label} $valTxt"
+}
+
+@Composable
+private fun MuscleRecoveryCard(states: List<MuscleRecoveryState>) {
+    val c = TrackerTheme.colors
+    CardShell(padding = 16.dp) {
+        Text("Muscle recovery (est.)", style = MaterialTheme.typography.titleMedium, color = c.label)
+        Spacer(Modifier.height(4.dp))
+        if (states.isEmpty()) {
+            Text(
+                "No recent workout sets logged. Recovery estimates appear automatically after training.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = c.labelSecondary
+            )
+        } else {
+            Text(
+                "Estimated from completed working sets using half-life decay (24h core/small, 30h upper, 48h lower).",
+                style = MaterialTheme.typography.labelSmall,
+                color = c.labelMuted
+            )
+            Spacer(Modifier.height(10.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                states.take(8).forEach { st ->
+                    val color = when (st.status) {
+                        RecoveryStatus.FATIGUED -> c.danger
+                        RecoveryStatus.RECOVERING -> c.warning
+                        RecoveryStatus.READY -> c.success
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(st.muscle, style = MaterialTheme.typography.bodyMedium, color = c.label, modifier = Modifier.weight(1f))
+                        Box(
+                            modifier = Modifier
+                                .weight(1.2f)
+                                .height(6.dp)
+                                .clip(CircleShape)
+                                .background(c.surfaceRaised)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(st.fatigue.toFloat().coerceIn(0.06f, 1f))
+                                    .height(6.dp)
+                                    .clip(CircleShape)
+                                    .background(color)
+                            )
+                        }
+                        Text(st.status.label, style = MaterialTheme.typography.labelSmall, color = color)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrainingHeatmapCard(
+    today: LocalDate,
+    workoutsCountByDate: Map<String, Int>
+) {
+    val c = TrackerTheme.colors
+    val weeks = 16
+    val startMonday = remember(today) {
+        val thisMonday = today.minusDays((today.dayOfWeek.value - 1).toLong())
+        thisMonday.minusWeeks((weeks - 1).toLong())
+    }
+    val totalInSpan = remember(startMonday, today, workoutsCountByDate) {
+        workoutsCountByDate.entries.sumOf { (dStr, cnt) ->
+            val d = runCatching { LocalDate.parse(dStr) }.getOrNull()
+            if (d != null && !d.isBefore(startMonday) && !d.isAfter(today)) cnt else 0
+        }
+    }
+    CardShell(padding = 16.dp) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Consistency heatmap", style = MaterialTheme.typography.titleMedium, color = c.label)
+            Text(
+                "$totalInSpan sessions · 16 wks",
+                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                color = c.labelMuted
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            for (w in 0 until weeks) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    for (dow in 0..6) {
+                        val d = startMonday.plusWeeks(w.toLong()).plusDays(dow.toLong())
+                        val cnt = if (d.isAfter(today)) -1 else (workoutsCountByDate[d.toString()] ?: 0)
+                        val fill = when {
+                            cnt < 0 -> Color.Transparent
+                            cnt == 0 -> c.surfaceRaised
+                            cnt == 1 -> (if (c.isLight) c.accentText else c.accent).copy(alpha = 0.55f)
+                            else -> if (c.isLight) c.accentText else c.accent
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(1f)
+                                .clip(RoundedCornerShape(3.dp))
+                                .background(fill)
+                        )
+                    }
+                }
+            }
+        }
+        if (totalInSpan == 0) {
+            Spacer(Modifier.height(8.dp))
+            Text("Log workouts to light up your consistency grid.", style = MaterialTheme.typography.labelSmall, color = c.labelMuted)
+        }
+    }
 }

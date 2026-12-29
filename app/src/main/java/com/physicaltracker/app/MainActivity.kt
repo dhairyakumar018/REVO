@@ -177,6 +177,7 @@ private fun PhysicalTrackerRoot(vm: TrackerViewModel = viewModel()) {
                     onAddSet = vm::addSetToEntry,
                     onRemoveSet = vm::removeSetFromEntry,
                     onAddExercise = vm::addExerciseToActive,
+                    onRemoveExercise = vm::removeExerciseFromActive,
                     onToggleAutoStartRest = vm::setAutoStartRestTimer,
                     onAdjustRest = vm::adjustRestTimer,
                     onToggleRestPause = vm::toggleRestPause,
@@ -243,7 +244,9 @@ private fun PhysicalTrackerRoot(vm: TrackerViewModel = viewModel()) {
                             state = state,
                             onApplyStarter = vm::applyStarterPlan,
                             onAssignDay = vm::assignScheduleDay,
-                            onStartRoutine = vm::startRoutine
+                            onStartRoutine = vm::startRoutine,
+                            onSaveRoutine = vm::saveRoutine,
+                            onDeleteRoutine = vm::deleteRoutine
                         )
 
                         RootTab.STATS -> StatsScreen(
@@ -258,6 +261,7 @@ private fun PhysicalTrackerRoot(vm: TrackerViewModel = viewModel()) {
                             state = state,
                             onCreateCustom = vm::createCustomExercise,
                             onQuickAddToWorkout = vm::addExerciseToActive,
+                            onToggleFavourite = vm::toggleFavouriteExercise,
                             onAttachMedia = vm::attachExerciseMedia
                         )
                     }
