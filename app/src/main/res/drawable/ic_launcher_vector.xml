@@ -4,13 +4,20 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Pure matte OLED black background -->
     <path
-        android:fillColor="#0C0E12"
+        android:fillColor="#000000"
         android:pathData="M0,0h108v108h-108z" />
+    <!-- Option 8: Bold rounded acid-lime R block -->
     <path
         android:fillColor="#A3E635"
-        android:pathData="M54,18c19.88,0 36,16.12 36,36s-16.12,36 -36,36 -36,-16.12 -36,-36 16.12,-36 36,-36z" />
+        android:pathData="M34,27 L67,27 C76.5,27 83,33.5 83,43.5 L83,46.5 C83,55.2 77.4,61.6 68.5,63.1 L81,81 L64.5,81 L51.5,63.5 L40.5,63.5 L40.5,81 L34,81 C28.5,81 25,77.5 25,72 L25,36 C25,30.5 28.5,27 34,27 Z" />
+    <!-- Inner rounded D bowl cutout -->
     <path
-        android:fillColor="#0C0E12"
-        android:pathData="M34,58l12,-18 10,12 10,-14 8,20 -8,0 -3,-8 -7,10 -10,-12 -5,10z" />
+        android:fillColor="#000000"
+        android:pathData="M40.5,39.5 L59.5,39.5 C63.8,39.5 67,42.3 67,46.2 C67,50.1 63.8,52.8 59.5,52.8 L40.5,52.8 Z" />
+    <!-- Signature diagonal negative-space stride slash -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M21,36.5 L55.5,71 L47.5,71 L21,44.5 Z" />
 </vector>

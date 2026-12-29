@@ -7,7 +7,7 @@
     <img src="https://img.shields.io/badge/platform-Android%208.0%2B%20(API%2026--35)-A3E635?style=flat-square&labelColor=0B0D11" alt="Android 8.0+" />
     <img src="https://img.shields.io/badge/stack-Kotlin%20%2B%20Jetpack%20Compose-38BDF8?style=flat-square&labelColor=0B0D11" alt="Kotlin and Jetpack Compose" />
     <img src="https://img.shields.io/badge/network-Offline--Only%20(FOSS)-2EE67D?style=flat-square&labelColor=0B0D11" alt="Offline-Only FOSS" />
-    <img src="https://img.shields.io/badge/tests-65%20passing-2EE67D?style=flat-square&labelColor=0B0D11" alt="65 passing unit tests" />
+    <img src="https://img.shields.io/badge/tests-66%20passing-2EE67D?style=flat-square&labelColor=0B0D11" alt="66 passing unit tests" />
     <img src="https://img.shields.io/badge/license-AGPL--3.0--or--later-FF4D8D?style=flat-square&labelColor=0B0D11" alt="AGPL-3.0-or-later" />
   </p>
 
@@ -56,10 +56,13 @@ See [docs/source-audit-and-licenses.md](docs/source-audit-and-licenses.md) for t
 
 ---
 
-## Screenshots
+## App Preview & Screenshots
 
-> **Status: Pending real Android device/emulator capture.**  
-> This build environment has no attached physical device or Android emulator (`adb devices -l` returned empty), so no device screenshots are committed yet. The SVG banner and architecture diagram above are project graphics, **not** mockups or device screenshots.
+<div align="center">
+  <img src="docs/assets/app-preview.svg" alt="REVO illustrated UI layout preview showing Today, Plan, Stats, and Achievements screens" width="100%" />
+</div>
+
+> **Honest status:** The graphic above is an **illustrated layout preview** built from the app's design tokens and screen layouts — **not** a captured Android screenshot. This build environment has no attached physical device or Android emulator (`adb devices -l` returned empty).
 
 Once installed on a phone or emulator, capture real screenshots into `docs/screenshots/`:
 
@@ -107,7 +110,7 @@ adb exec-out screencap -p > docs\screenshots\exercises.png
 adb install -r app\build\outputs\apk\foss\debug\app-foss-debug.apk
 ```
 
-### Verified Test Suite (`65` tests, `0` failures, `0` errors)
+### Verified Test Suite (`66` tests, `0` failures, `0` errors)
 
 | Test Suite | Tests | Status |
 |---|---:|---|
@@ -129,6 +132,7 @@ adb install -r app\build\outputs\apk\foss\debug\app-foss-debug.apk
 | `core: ActiveWorkoutDraftTest` | 1 | PASS |
 | `core: HomeLayoutCodecTest` | 1 | PASS |
 | `app: AppDomainIntegrationTest` | 3 | PASS |
+| `app: ActivityHeartRingsGeometryTest` | 1 | PASS |
 | `app: ThemeModeTest` | 1 | PASS |
 
 ---
