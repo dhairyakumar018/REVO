@@ -526,6 +526,101 @@ fun StatsScreen(
                         }
                     }
                 }
+
+                // === 5. IMPORTED HEALTH CONNECT WORKOUTS (kept strictly separate from native workouts) ===
+                if (state.importedWorkouts.isNotEmpty()) {
+                    item {
+                        Spacer(Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Imported workouts", style = MaterialTheme.typography.titleMedium, color = c.label)
+                            Text("${state.importedWorkouts.size} from Health Connect", style = MaterialTheme.typography.labelSmall, color = c.labelMuted)
+                        }
+                    }
+                    items(state.importedWorkouts.take(25), key = { "hc-w-${it.externalId}" }) { iw ->
+                        CardShell(padding = 14.dp) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text(
+                                            iw.title.ifBlank { iw.exerciseTypeLabel },
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = c.label
+                                        )
+                                        ReportBadge(text = "Health Connect", color = ActivityRingColors.activeTimeFor(c.isLight))
+                                    }
+                                    val details = buildList {
+                                        add(iw.localDate)
+                                        add("${iw.durationMinutes}m")
+                                        iw.repsTotal?.let { add("$it reps") }
+                                        if (iw.lapsCount > 0) add("${iw.lapsCount} laps")
+                                        if (iw.segmentsCount > 0) add("${iw.segmentsCount} segments")
+                                    }.joinToString(" · ")
+                                    Text(
+                                        details,
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                                        color = c.labelSecondary
+                                    )
+                                    Text(
+                                        "Source: ${iw.dataOrigin}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = c.labelMuted
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // === 6. IMPORTED HEALTH METRICS SUMMARY (only shown when real records exist) ===
+                if (state.healthRecords.isNotEmpty()) {
+                    item {
+                        Spacer(Modifier.height(6.dp))
+                        val latestByType = state.healthRecords
+                            .groupBy { it.recordType }
+                            .mapValues { (_, list) -> list.maxByOrNull { it.startMs }!! }
+                        CardShell(padding = 16.dp) {
+                            Text("Health Connect metrics", style = MaterialTheme.typography.titleMedium, color = c.label)
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "Latest imported readings from authorized categories. Informational only — not medical diagnoses.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = c.labelMuted
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            latestByType.values.sortedBy { it.recordType }.take(12).forEach { rec ->
+                                val label = rec.recordType.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }
+                                val valText = rec.valueDouble?.let {
+                                    String.format(Locale.getDefault(), "%.1f %s", it, rec.unit)
+                                } ?: "Recorded"
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 4.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(label, style = MaterialTheme.typography.bodyMedium, color = c.label)
+                                        Text("${rec.localDate} · ${rec.dataOrigin}", style = MaterialTheme.typography.labelSmall, color = c.labelMuted)
+                                    }
+                                    Text(
+                                        valText,
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                                        color = c.accentText
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             1 -> {

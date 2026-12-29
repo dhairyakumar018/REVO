@@ -6,9 +6,11 @@ import kotlinx.serialization.json.Json
 
 @Serializable
 enum class HomeCardId(val title: String) {
-    ACTIVITY_RINGS("Daily activity"),
-    WEEKLY_STEPS("Weekly steps"),
-    TODAYS_SESSION("Today's session"),
+    ACTIVITY_RINGS("Daily movement"),
+    HUMAN_OVERVIEW("Human muscle overview"),
+    TODAYS_SESSION("Today's training"),
+    HEALTH_SNAPSHOT("Health snapshot"),
+    WEEKLY_STEPS("Weekly movement"),
     STREAKS("Streaks")
 }
 
@@ -31,7 +33,14 @@ object HomeLayoutCodec {
         encodeDefaults = true
     }
 
-    val defaultLayout: List<HomeCardConfig> = HomeCardId.entries.map { HomeCardConfig(it, HomeCardMode.SHOW) }
+    val defaultLayout: List<HomeCardConfig> = listOf(
+        HomeCardConfig(HomeCardId.HUMAN_OVERVIEW, HomeCardMode.SHOW),
+        HomeCardConfig(HomeCardId.ACTIVITY_RINGS, HomeCardMode.SHOW),
+        HomeCardConfig(HomeCardId.TODAYS_SESSION, HomeCardMode.SHOW),
+        HomeCardConfig(HomeCardId.HEALTH_SNAPSHOT, HomeCardMode.SHOW),
+        HomeCardConfig(HomeCardId.WEEKLY_STEPS, HomeCardMode.SHOW),
+        HomeCardConfig(HomeCardId.STREAKS, HomeCardMode.SHOW)
+    )
 
     fun encode(items: List<HomeCardConfig>): String = json.encodeToString(items)
 
@@ -40,7 +49,7 @@ object HomeLayoutCodec {
         val parsed = runCatching { json.decodeFromString<List<HomeCardConfig>>(raw) }.getOrNull()
             ?: return defaultLayout
         val seen = parsed.map { it.id }.toSet()
-        val missing = HomeCardId.entries.filterNot { seen.contains(it) }.map { HomeCardConfig(it, HomeCardMode.SHOW) }
+        val missing = defaultLayout.filterNot { seen.contains(it.id) }
         return (parsed.distinctBy { it.id } + missing)
     }
 }

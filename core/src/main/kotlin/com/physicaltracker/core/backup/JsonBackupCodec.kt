@@ -2,6 +2,9 @@ package com.physicaltracker.core.backup
 
 import com.physicaltracker.core.gym.BodyweightEntry
 import com.physicaltracker.core.gym.Workout
+import com.physicaltracker.core.health.ExternalHealthRecord
+import com.physicaltracker.core.health.ExternalStepDaySummary
+import com.physicaltracker.core.health.ImportedWorkoutSession
 import com.physicaltracker.core.steps.HourlySlot
 import com.physicaltracker.core.steps.StepAdjustment
 import com.physicaltracker.core.steps.StepDay
@@ -74,9 +77,38 @@ object JsonBackupCodec {
             validAdjust.add(a)
         }
 
+        val cleanHc = parsed.healthConnect?.let { hc ->
+            val validRecs = mutableListOf<ExternalHealthRecord>()
+            for (r in hc.records) {
+                if (r.externalId.isBlank() || !isValidIsoDate(r.localDate)) {
+                    dropped++
+                } else {
+                    validRecs.add(r)
+                }
+            }
+            val validHcWorkouts = mutableListOf<ImportedWorkoutSession>()
+            for (w in hc.workouts) {
+                if (w.externalId.isBlank() || !isValidIsoDate(w.localDate)) {
+                    dropped++
+                } else {
+                    validHcWorkouts.add(w)
+                }
+            }
+            val validHcSteps = mutableListOf<ExternalStepDaySummary>()
+            for (d in hc.stepDays) {
+                if (!isValidIsoDate(d.date) || d.steps < 0) {
+                    dropped++
+                } else {
+                    validHcSteps.add(d)
+                }
+            }
+            HealthConnectBackupPayload(validRecs, validHcWorkouts, validHcSteps)
+        }
+
         val clean = parsed.copy(
             gym = parsed.gym.copy(workouts = validWorkouts, bodyweight = validBodyweight),
-            steps = parsed.steps.copy(days = validSteps, slots = validSlots, adjustments = validAdjust)
+            steps = parsed.steps.copy(days = validSteps, slots = validSlots, adjustments = validAdjust),
+            healthConnect = cleanHc
         )
         return DecodeResult(clean, dropped)
     }

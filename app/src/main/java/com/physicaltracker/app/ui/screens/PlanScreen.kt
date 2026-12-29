@@ -50,11 +50,19 @@ import androidx.compose.ui.unit.dp
 import com.physicaltracker.app.ui.TrackerUiState
 import com.physicaltracker.app.ui.components.CardShell
 import com.physicaltracker.app.ui.theme.TrackerTheme
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import com.physicaltracker.app.ui.components.RevoFilterChip
 import com.physicaltracker.core.gym.Exercise
+import com.physicaltracker.core.gym.ExperienceLevel
+import com.physicaltracker.core.gym.MuscleRegion
 import com.physicaltracker.core.gym.ProgPolicy
 import com.physicaltracker.core.gym.Routine
 import com.physicaltracker.core.gym.RoutineSlot
 import com.physicaltracker.core.gym.SetMode
+import com.physicaltracker.core.gym.SmartWorkoutBuilder
+import com.physicaltracker.core.gym.SmartWorkoutProposal
+import com.physicaltracker.core.gym.SmartWorkoutRequest
 import com.physicaltracker.core.gym.WeightUnit
 import java.time.LocalDate
 import java.util.UUID
@@ -63,6 +71,7 @@ private val WEEKDAYS = listOf(
     1 to "Mo", 2 to "Tu", 3 to "We", 4 to "Th", 5 to "Fr", 6 to "Sa", 7 to "Su"
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PlanScreen(
     state: TrackerUiState,
@@ -78,6 +87,7 @@ fun PlanScreen(
     var editingDay by remember { mutableStateOf<Int?>(null) }
     var editingRoutine by remember { mutableStateOf<Routine?>(null) }
     var creatingRoutine by remember { mutableStateOf(false) }
+    var showSmartBuilder by remember { mutableStateOf(false) }
     var tab by remember { mutableStateOf(0) } // 0 = Schedule, 1 = Routines
 
     LazyColumn(
@@ -147,6 +157,16 @@ fun PlanScreen(
                         .padding(horizontal = 14.dp, vertical = 9.dp)
                 ) {
                     Text("New routine", style = MaterialTheme.typography.bodyMedium, color = c.accentText)
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(c.surface)
+                        .border(0.75.dp, c.hairline, CircleShape)
+                        .clickable(role = Role.Button) { showSmartBuilder = true }
+                        .padding(horizontal = 14.dp, vertical = 9.dp)
+                ) {
+                    Text("Smart build", style = MaterialTheme.typography.bodyMedium, color = c.accentText)
                 }
                 listOf("ppl" to "Load PPL", "upper-lower" to "Upper/Lower").forEach { (id, label) ->
                     Box(
@@ -335,6 +355,94 @@ fun PlanScreen(
             onDismiss = {
                 creatingRoutine = false
                 editingRoutine = null
+            }
+        )
+    }
+
+    if (showSmartBuilder) {
+        var name by remember { mutableStateOf("Smart Session") }
+        var targets by remember { mutableStateOf(setOf(MuscleRegion.CHEST, MuscleRegion.LATS, MuscleRegion.QUADS)) }
+        var equip by remember { mutableStateOf(setOf("Barbell", "Dumbbell", "Cable", "Machine", "Bodyweight")) }
+        var exp by remember { mutableStateOf(ExperienceLevel.INTERMEDIATE) }
+        var proposal by remember { mutableStateOf<SmartWorkoutProposal?>(null) }
+
+        AlertDialog(
+            onDismissRequest = { showSmartBuilder = false },
+            containerColor = c.surfaceRaised,
+            title = { Text("Smart Workout Builder", color = c.label) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        "Local rule-based generator using your catalogue. Review before saving.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = c.labelMuted
+                    )
+                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Routine name") }, singleLine = true)
+                    Text("Target muscles", style = MaterialTheme.typography.labelLarge, color = c.label)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(
+                            MuscleRegion.CHEST, MuscleRegion.LATS, MuscleRegion.UPPER_BACK,
+                            MuscleRegion.FRONT_DELTS, MuscleRegion.QUADS, MuscleRegion.HAMSTRINGS,
+                            MuscleRegion.GLUTES, MuscleRegion.BICEPS, MuscleRegion.TRICEPS, MuscleRegion.ABS
+                        ).forEach { r ->
+                            RevoFilterChip(r.label, r in targets, {
+                                targets = if (r in targets && targets.size > 1) targets - r else targets + r
+                            })
+                        }
+                    }
+                    Text("Equipment", style = MaterialTheme.typography.labelLarge, color = c.label)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("Barbell", "Dumbbell", "Cable", "Machine", "Bodyweight").forEach { eq ->
+                            RevoFilterChip(eq, eq in equip, {
+                                equip = if (eq in equip && equip.size > 1) equip - eq else equip + eq
+                            })
+                        }
+                    }
+                    Text("Experience", style = MaterialTheme.typography.labelLarge, color = c.label)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        ExperienceLevel.entries.forEach { lvl ->
+                            RevoFilterChip(lvl.label, exp == lvl, { exp = lvl })
+                        }
+                    }
+                    proposal?.let { p ->
+                        CardShell(padding = 12.dp) {
+                            Text(p.rationale, style = MaterialTheme.typography.labelSmall, color = c.accentText)
+                            Spacer(Modifier.height(4.dp))
+                            p.routine.slots.forEach { slot ->
+                                Text("• ${slot.exerciseName} (${slot.sets}×${if (slot.mode == SetMode.TIME) "${slot.seconds}s" else slot.reps})", style = MaterialTheme.typography.bodyMedium, color = c.label)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                val p = proposal
+                if (p == null) {
+                    TextButton(onClick = {
+                        proposal = SmartWorkoutBuilder.build(
+                            SmartWorkoutRequest(
+                                name = name,
+                                targetRegions = targets,
+                                availableEquipment = equip,
+                                durationMinutes = 45,
+                                experience = exp,
+                                maxExercises = 5
+                            ),
+                            state.exercises
+                        )
+                    }) { Text("Generate", color = c.accentText) }
+                } else {
+                    TextButton(onClick = {
+                        onSaveRoutine(p.routine)
+                        showSmartBuilder = false
+                    }) { Text("Save routine", color = c.accentText) }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSmartBuilder = false }) { Text("Close", color = c.labelSecondary) }
             }
         )
     }

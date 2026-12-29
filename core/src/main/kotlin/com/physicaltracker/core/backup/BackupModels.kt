@@ -4,10 +4,20 @@ import com.physicaltracker.core.gym.BodyweightEntry
 import com.physicaltracker.core.gym.Exercise
 import com.physicaltracker.core.gym.Routine
 import com.physicaltracker.core.gym.Workout
+import com.physicaltracker.core.health.ExternalHealthRecord
+import com.physicaltracker.core.health.ExternalStepDaySummary
+import com.physicaltracker.core.health.ImportedWorkoutSession
 import com.physicaltracker.core.steps.HourlySlot
 import com.physicaltracker.core.steps.StepAdjustment
 import com.physicaltracker.core.steps.StepDay
 import kotlinx.serialization.Serializable
+
+@Serializable
+data class HealthConnectBackupPayload(
+    val records: List<ExternalHealthRecord> = emptyList(),
+    val workouts: List<ImportedWorkoutSession> = emptyList(),
+    val stepDays: List<ExternalStepDaySummary> = emptyList()
+)
 
 @Serializable
 data class GymBackupPayload(
@@ -30,11 +40,12 @@ data class BackupSnapshot(
     val version: Int = FORMAT_VERSION,
     val createdIso: String = "",
     val gym: GymBackupPayload = GymBackupPayload(),
-    val steps: StepsBackupPayload = StepsBackupPayload()
+    val steps: StepsBackupPayload = StepsBackupPayload(),
+    val healthConnect: HealthConnectBackupPayload? = null
 ) {
     companion object {
         const val FORMAT_ID = "physical-tracker-backup"
-        const val FORMAT_VERSION = 1
+        const val FORMAT_VERSION = 2
     }
 }
 

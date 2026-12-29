@@ -7,7 +7,7 @@
     <img src="https://img.shields.io/badge/platform-Android%208.0%2B%20(API%2026--35)-A3E635?style=flat-square&labelColor=0B0D11" alt="Android 8.0+" />
     <img src="https://img.shields.io/badge/stack-Kotlin%20%2B%20Jetpack%20Compose-38BDF8?style=flat-square&labelColor=0B0D11" alt="Kotlin and Jetpack Compose" />
     <img src="https://img.shields.io/badge/network-Offline--Only%20(FOSS)-2EE67D?style=flat-square&labelColor=0B0D11" alt="Offline-Only FOSS" />
-    <img src="https://img.shields.io/badge/tests-66%20passing-2EE67D?style=flat-square&labelColor=0B0D11" alt="66 passing unit tests" />
+    <img src="https://img.shields.io/badge/tests-76%20passing-2EE67D?style=flat-square&labelColor=0B0D11" alt="76 passing unit tests" />
     <img src="https://img.shields.io/badge/license-AGPL--3.0--or--later-FF4D8D?style=flat-square&labelColor=0B0D11" alt="AGPL-3.0-or-later" />
   </p>
 
@@ -37,6 +37,7 @@
 - **Achievements, Time-of-Day Donut & Local Auto-Backup** — Dedicated **Achievements** screen (records + 20 step milestones from `10k` to `20M`), `Week / Month / Year` step reports with **Best day / Goal reached / Longest goal run**, `Hourly / Daily` toggle reading real historical per-day slots with floating tooltip pills, **Time of day** donut (`Morning / Afternoon / Evening / Night`), and a dedicated **Backup** screen with scheduled local SAF folder auto-backup (`Off / Daily / Weekly`, keep `All / 1–5`), two-step restore preview, and safe **Reset step history**.
 - **Exercise Favourites & Equipment Filters** — Filter the exercise catalogue by body part, equipment, or locally saved favourites (`★ Saved`), plus original 2-phase animated geometric form diagrams and optional **user-supplied local photo/video attachment** via Android's Storage Access Framework (`ACTION_OPEN_DOCUMENT`).
 - **Strictly Separated Local Data & Safe Backups** — Separate Room table groups (`gym_*` vs. `step_*`), custom daily step goal (`0–100,000` steps), full JSON backup/restore with **two-step preview & overwrite confirmation dialog** (no automatic cloud upload), and RFC 4180 formula-safe CSV exports for **workouts, bodyweight, and steps**.
+- **Optional Health Connect Integration** — Connect Android Health Connect (`connect-client:1.1.0-alpha11`) via **Settings → Health Connect** to import all available authorized history (`Activity`, `Workouts`, `Body`, plus opt-in sensitive `Heart & Recovery`, `Sleep`, `Nutrition & Hydration`, and `Other Vitals`) in 30-day paginated batches, with foreground auto-sync (15-min freshness, zero polling), change-token incremental updates, and safe hybrid step reconciliation that never double-counts overlapping local + external steps. See [docs/health-connect.md](docs/health-connect.md).
 - **FOSS Offline-by-Design** — Default `foss` flavor includes **no `INTERNET` permission**, **no `ACCESS_NETWORK_STATE`**, **no `POST_NOTIFICATIONS`**, **no `FOREGROUND_SERVICE_HEALTH`**, and zero Google Play Services.
 
 ---
@@ -49,8 +50,8 @@
 
 | Module | Responsibility |
 |---|---|
-| **`:core`** (pure Kotlin JVM, zero Android deps) | `gym/` (`OneRmCalculator`, `PersonalRecords`, `MuscleRecovery`, `ProgressionEngine`, `PlateCalculator`, `ActiveWorkoutDraft`, `BodyweightAnalytics`, `WorkoutStreak`, `StarterCatalogue`), `steps/` (`StepCounterEngine`, `StepBaselineReducer`, `DailyActivityCalculator`, `StepMetrics`, `StepReports`, `FakeStepSensor`), `report/` (`WeeklyActivityReport`), `backup/` (`CsvCodec`, `JsonBackupCodec`, `BackupPreview`). |
-| **`:app`** (Kotlin, Jetpack Compose, Material 3, Room v2, DataStore, WorkManager) | Compose screens (`Today`, `Plan`, `ActiveWorkout`, `Stats`, `Exercises`, `Settings`), animated `ActivityHeartRings` & `ExerciseFormGuide` canvases, `StepSyncManager` + `StepSyncWorker`, `BootReceiver`, `MidnightRolloverReceiver`, and Home Screen widgets (`CompactStepWidgetProvider`, `RingStepWidgetProvider`). |
+| **`:core`** (pure Kotlin JVM, zero Android deps) | `gym/` (`OneRmCalculator`, `PersonalRecords`, `MuscleRecovery`, `ProgressionEngine`, `PlateCalculator`, `ActiveWorkoutDraft`, `BodyweightAnalytics`, `WorkoutStreak`, `StarterCatalogue`), `steps/` (`StepCounterEngine`, `StepBaselineReducer`, `StepAchievements`, `DailyActivityCalculator`, `StepMetrics`, `StepReports`, `FakeStepSensor`), `health/` (`HealthModels`, `StepReconciliationEngine`, `HealthSyncPolicy`), `report/` (`WeeklyActivityReport`), `backup/` (`CsvCodec`, `JsonBackupCodec`, `BackupPreview`), `ui/` (`HomeLayoutConfig`). |
+| **`:app`** (Kotlin, Jetpack Compose, Material 3, Room v3, DataStore, WorkManager, Health Connect) | Compose screens (`Today`, `Plan`, `ActiveWorkout`, `Stats`, `Exercises`, `Achievements`, `Settings`, `HealthConnect`, `Backup`), animated `ActivityHeartRings` (SDF level sets) & `ExerciseFormGuide` canvases, `health/` (`HealthConnectManager`, `HealthRecordAdapters`, `HealthSyncCoordinator`), `StepSyncManager` + `StepSyncWorker`, `AutoBackupManager`, `BootReceiver`, `MidnightRolloverReceiver`, and Home Screen widgets (`CompactStepWidgetProvider`, `RingStepWidgetProvider`). |
 
 See [docs/source-audit-and-licenses.md](docs/source-audit-and-licenses.md) for the full upstream reference audit (`openGym` and `Stepsy`) and architecture notes, and [docs/superpowers/plans/2026-12-30-physical-tracker-android.md](docs/superpowers/plans/2026-12-30-physical-tracker-android.md) for the phased build plan.
 
@@ -110,7 +111,7 @@ adb exec-out screencap -p > docs\screenshots\exercises.png
 adb install -r app\build\outputs\apk\foss\debug\app-foss-debug.apk
 ```
 
-### Verified Test Suite (`66` tests, `0` failures, `0` errors)
+### Verified Test Suite (`76` tests, `0` failures, `0` errors)
 
 | Test Suite | Tests | Status |
 |---|---:|---|
@@ -119,13 +120,16 @@ adb install -r app\build\outputs\apk\foss\debug\app-foss-debug.apk
 | `core: StepBaselineReducerTest` | 6 | PASS |
 | `core: StepCounterEngineTest` | 5 | PASS |
 | `core: BackupCodecTest` | 5 | PASS |
+| `core: StepReconciliationEngineTest` | 5 | PASS |
 | `core: PersonalRecordsTest` | 4 | PASS |
 | `core: PlateCalculatorTest` | 4 | PASS |
 | `core: StepMetricsAndReportsTest` | 4 | PASS |
+| `core: HealthSyncPolicyTest` | 3 | PASS |
 | `core: MuscleRecoveryTest` | 3 | PASS |
 | `core: WeeklyActivityReportTest` | 3 | PASS |
 | `core: BodyweightAnalyticsTest` | 3 | PASS |
 | `core: DailyActivityCalculatorTest` | 3 | PASS |
+| `core: HealthBackupRoundTripTest` | 2 | PASS |
 | `core: StepAchievementsTest` | 2 | PASS |
 | `core: WorkoutStreakTest` | 2 | PASS |
 | `core: BackupPreviewTest` | 2 | PASS |

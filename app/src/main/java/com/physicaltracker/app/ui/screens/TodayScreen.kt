@@ -25,8 +25,6 @@ import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,20 +44,27 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.physicaltracker.app.ui.TrackerUiState
-import com.physicaltracker.app.ui.components.ActivityHeartRings
-import com.physicaltracker.app.ui.components.ActivityRingColors
 import com.physicaltracker.app.ui.components.CardShell
 import com.physicaltracker.app.ui.components.CustomizeHomeSheet
+import com.physicaltracker.app.ui.components.HumanAnatomyView
 import com.physicaltracker.app.ui.components.MiniBarChart
+import com.physicaltracker.app.ui.components.RevoMetricBlock
+import com.physicaltracker.app.ui.components.RevoPrimaryButton
+import com.physicaltracker.app.ui.components.RevoProvenanceTag
+import com.physicaltracker.app.ui.components.RevoSecondaryButton
+import com.physicaltracker.app.ui.components.RevoWordmark
 import com.physicaltracker.app.ui.components.SensorBanner
 import com.physicaltracker.app.ui.components.StreakCalendarSheet
+import com.physicaltracker.app.ui.theme.RevoRadius
+import com.physicaltracker.app.ui.theme.RevoSpacing
 import com.physicaltracker.app.ui.theme.TrackerTheme
 import com.physicaltracker.core.gym.Routine
+import com.physicaltracker.core.gym.TrainingDistribution
+import com.physicaltracker.core.gym.WarmUpCalculator
 import com.physicaltracker.core.gym.WorkoutStreak
 import com.physicaltracker.core.steps.DailyActivityCalculator
 import com.physicaltracker.core.steps.DaySeries
@@ -77,11 +82,21 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+/**
+ * REVO Human Today dashboard.
+ * - Compact `revo.` header with Settings, Customize, and Achievements.
+ * - Interactive 7-day date strip with real indicators only.
+ * - Compact Front & Back Human Overview (tappable → Body, neutral when no workout history).
+ * - Performance-oriented Daily Movement card (steps hero anchor + segmented progress track).
+ * - Today's Training card, optional Health Connect snapshot, tappable weekly chart, and streaks.
+ */
 @Composable
 fun TodayScreen(
     state: TrackerUiState,
     onOpenSettings: () -> Unit,
     onOpenAchievements: () -> Unit,
+    onOpenBody: () -> Unit,
+    onOpenPlan: () -> Unit,
     onSaveHomeLayout: (List<HomeCardConfig>) -> Unit,
     onRequestPermission: () -> Unit,
     onStartRoutine: (Routine) -> Unit,
@@ -89,7 +104,7 @@ fun TodayScreen(
     onResumeDraft: () -> Unit,
     onDiscardDraft: () -> Unit,
     onOpenStepsStats: () -> Unit,
-    onOpenOverviewStats: () -> Unit,
+    onOpenHealthStats: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val c = TrackerTheme.colors
@@ -105,19 +120,11 @@ fun TodayScreen(
     }
 
     val numberFmt = remember { NumberFormat.getIntegerInstance() }
-    val dateHeader = remember(selectedDate, today) {
-        when (selectedDate) {
-            today -> "Today"
-            today.minusDays(1) -> "Yesterday"
-            else -> selectedDate.format(DateTimeFormatter.ofPattern("EEE, d MMM", Locale.getDefault()))
-        }
-    }
-    val subDateLabel = remember(selectedDate) {
-        selectedDate.format(DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.getDefault()))
+    val subDateLabel = remember(selectedDate, today) {
+        val base = selectedDate.format(DateTimeFormatter.ofPattern("EEE, d MMM yyyy", Locale.getDefault()))
+        if (selectedDate == today) "Today · $base" else base
     }
 
-    // Only overlay today's step count if sensor is available, today > 0, or a real DB row already exists.
-    // Never overwrite or fabricate previous days' recorded step counts.
     val effectiveStepDays = remember(state.stepDays, state.todayDate, state.todaySteps, state.sensorAvailability) {
         val hasTodayRow = state.stepDays.any { it.date == state.todayDate }
         if (hasTodayRow || state.todaySteps > 0 || state.sensorAvailability == SensorAvailability.AVAILABLE) {
@@ -162,6 +169,13 @@ fun TodayScreen(
         )
     }
 
+    val exById = remember(state.exercises) { state.exercises.associateBy { it.id } }
+    val distribution7d = remember(state.workouts, exById, today) {
+        TrainingDistribution.compute(state.workouts, exById, today, rangeDays = 7)
+    }
+    val frontIntensity = remember(distribution7d) { distribution7d.intensityByAtlasKey(true) }
+    val backIntensity = remember(distribution7d) { distribution7d.intensityByAtlasKey(false) }
+
     val dow = today.dayOfWeek.value
     val plannedRoutine = state.schedule[dow]?.let { rid -> state.routines.firstOrNull { it.id == rid } }
 
@@ -173,20 +187,20 @@ fun TodayScreen(
         WorkoutStreak.compute(state.workouts, today, state.settings.freezeRule)
     }
 
-    val ringDescription = buildString {
-        append("${summary.steps} steps")
-        if (summary.stepGoal > 0) append(" of ${summary.stepGoal}")
-        append(", ${summary.loggedWorkoutMinutes} logged workout minutes")
-        if (summary.activeMinutesGoal > 0) append(" of ${summary.activeMinutesGoal}")
-        append(", estimated ${summary.estimatedActivityCalories} activity kilocalories")
-    }
+    // Real Health Connect metrics only
+    val latestSleep = state.healthRecords.firstOrNull { it.recordType == "SleepSessionRecord" }?.valueDouble
+    val latestRhr = state.healthRecords.firstOrNull { it.recordType == "RestingHeartRateRecord" }?.valueDouble
+    val latestHrv = state.healthRecords.firstOrNull { it.recordType == "HeartRateVariabilityRmssdRecord" }?.valueDouble
+    val latestHcWeight = state.healthRecords.firstOrNull { it.recordType == "WeightRecord" }?.valueDouble
+    val hasHealthSnapshotData = state.settings.showHealthSnapshotOnHome &&
+        (latestSleep != null || latestRhr != null || latestHrv != null || latestHcWeight != null)
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 108.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(RevoSpacing.md)
     ) {
-        // Minimal header with date selector, Trophy (Achievements), Customize, and Settings
+        // Compact REVO Human header
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -194,16 +208,16 @@ fun TodayScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(dateHeader, style = MaterialTheme.typography.headlineLarge, color = c.label)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        RevoWordmark(fontSize = 26.sp)
                         if (selectedDate != today) {
                             Box(
                                 modifier = Modifier
-                                    .clip(CircleShape)
+                                    .clip(RoundedCornerShape(RevoRadius.sm))
                                     .background(c.surfaceRaised)
-                                    .border(0.75.dp, c.hairline, CircleShape)
+                                    .border(0.75.dp, c.hairline, RoundedCornerShape(RevoRadius.sm))
                                     .clickable(role = Role.Button) { selectedDate = today }
-                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                                    .padding(horizontal = 8.dp, vertical = 3.dp)
                             ) {
                                 Text("Today", style = MaterialTheme.typography.labelSmall, color = c.accentText)
                             }
@@ -213,55 +227,21 @@ fun TodayScreen(
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = onOpenAchievements,
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(c.surface)
-                            .border(0.75.dp, c.hairline, CircleShape)
-                    ) {
-                        Icon(Icons.Rounded.EmojiEvents, contentDescription = "Achievements", tint = c.label, modifier = Modifier.size(19.dp))
-                    }
-                    IconButton(
-                        onClick = { showCustomize = true },
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(c.surface)
-                            .border(0.75.dp, c.hairline, CircleShape)
-                    ) {
-                        Icon(Icons.Rounded.Tune, contentDescription = "Customize Home", tint = c.label, modifier = Modifier.size(19.dp))
-                    }
-                    IconButton(
-                        onClick = onOpenSettings,
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(c.surface)
-                            .border(0.75.dp, c.hairline, CircleShape)
-                    ) {
-                        Icon(Icons.Rounded.Settings, contentDescription = "Settings", tint = c.label, modifier = Modifier.size(19.dp))
-                    }
+                    HeaderIconButton(Icons.Rounded.EmojiEvents, "Achievements", onOpenAchievements)
+                    HeaderIconButton(Icons.Rounded.Tune, "Customize dashboard") { showCustomize = true }
+                    HeaderIconButton(Icons.Rounded.Settings, "Settings", onOpenSettings)
                 }
             }
         }
 
-        // Interactive 7-day week strip with previous/next week arrows
+        // Interactive 7-day date strip
         item {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                IconButton(
-                    onClick = { selectedDate = selectedDate.minusDays(7) },
-                    modifier = Modifier.size(30.dp)
-                ) {
-                    Icon(Icons.Rounded.ChevronLeft, contentDescription = "Previous week", tint = c.labelSecondary, modifier = Modifier.size(20.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                IconButton(onClick = { selectedDate = selectedDate.minusDays(7) }, modifier = Modifier.size(28.dp)) {
+                    Icon(Icons.Rounded.ChevronLeft, contentDescription = "Previous week", tint = c.labelSecondary, modifier = Modifier.size(18.dp))
                 }
                 Box(modifier = Modifier.weight(1f)) {
-                    WeekStripRow(
-                        days = weekStrip,
-                        selectedDate = selectedDate,
-                        onSelect = { selectedDate = it }
-                    )
+                    WeekStripRow(days = weekStrip, selectedDate = selectedDate, onSelect = { selectedDate = it })
                 }
                 IconButton(
                     onClick = {
@@ -269,19 +249,19 @@ fun TodayScreen(
                         selectedDate = if (next.isAfter(today)) today else next
                     },
                     enabled = selectedDate.isBefore(today),
-                    modifier = Modifier.size(30.dp)
+                    modifier = Modifier.size(28.dp)
                 ) {
                     Icon(
                         Icons.Rounded.ChevronRight,
                         contentDescription = "Next week",
                         tint = if (selectedDate.isBefore(today)) c.labelSecondary else c.labelMuted.copy(alpha = 0.35f),
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
         }
 
-        // Unfinished session recovery banner
+        // Unfinished session recovery
         state.savedDraft?.let { draft ->
             item {
                 val doneCount = draft.entries.sumOf { e -> e.sets.count { it.done } }
@@ -294,141 +274,243 @@ fun TodayScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Unfinished workout", style = MaterialTheme.typography.titleMedium, color = c.label)
-                            Text(
-                                "${draft.name} · $doneCount/$totalCount sets checked",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = c.labelSecondary
-                            )
+                            Text("${draft.name} · $doneCount/$totalCount sets checked", style = MaterialTheme.typography.bodyMedium, color = c.labelSecondary)
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                             TextButton(onClick = onDiscardDraft) {
                                 Text("Discard", style = MaterialTheme.typography.labelLarge, color = c.labelMuted)
                             }
-                            Button(
-                                onClick = onResumeDraft,
-                                colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = c.onAccent),
-                                shape = CircleShape,
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
-                            ) {
-                                Text("Resume", style = MaterialTheme.typography.labelLarge)
-                            }
+                            RevoPrimaryButton(text = "Resume", onClick = onResumeDraft)
                         }
                     }
                 }
             }
         }
 
-        // Sensor / Permission fallback banner (automatic capture only)
+        // Sensor / Permission fallback banner
         item {
-            SensorBanner(
-                availability = state.sensorAvailability,
-                onRequestPermission = onRequestPermission
-            )
+            SensorBanner(availability = state.sensorAvailability, onRequestPermission = onRequestPermission)
         }
 
-        // User-customizable Home cards (Show / Collapsed / Hide + custom order)
+        // User-customizable dashboard sections
         items(homeLayout.filter { it.mode != HomeCardMode.HIDE }, key = { it.id.name }) { cfg ->
             when (cfg.id) {
-                HomeCardId.ACTIVITY_RINGS -> {
+                HomeCardId.HUMAN_OVERVIEW -> {
                     if (cfg.mode == HomeCardMode.COLLAPSED) {
                         CollapsedCardRow(
-                            title = "Daily activity",
-                            summary = "${numberFmt.format(summary.steps)} steps · ${summary.loggedWorkoutMinutes}m gym · ${numberFmt.format(summary.estimatedActivityCalories)} kcal est.",
+                            title = "Human overview",
+                            summary = if (distribution7d.totalWorkingSets == 0) "Neutral · tap to explore Body"
+                            else "${distribution7d.totalWorkingSets} sets · last 7 days",
+                            onClick = onOpenBody
+                        )
+                    } else {
+                        CardShell(padding = 14.dp, onClick = onOpenBody) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.height(104.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    HumanAnatomyView(
+                                        isFront = true,
+                                        intensityByKey = frontIntensity,
+                                        modifier = Modifier.height(104.dp),
+                                        contentDescriptionText = "Front 7-day training distribution"
+                                    )
+                                    HumanAnatomyView(
+                                        isFront = false,
+                                        intensityByKey = backIntensity,
+                                        modifier = Modifier.height(104.dp),
+                                        contentDescriptionText = "Back 7-day training distribution"
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text("7-day muscle focus", style = MaterialTheme.typography.titleMedium, color = c.label)
+                                    Text(
+                                        if (distribution7d.totalWorkingSets == 0) "Neutral model — log a workout to highlight trained muscle groups."
+                                        else "${distribution7d.totalWorkingSets} working sets across ${distribution7d.workoutCount} session${if (distribution7d.workoutCount == 1) "" else "s"}.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = c.labelSecondary
+                                    )
+                                    Text(
+                                        "Open Human Atlas →",
+                                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp),
+                                        color = c.accentText
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                HomeCardId.ACTIVITY_RINGS -> {
+                    val goalPct = if (summary.stepGoal > 0) ((summary.steps.toFloat() / summary.stepGoal) * 100f).toInt().coerceAtMost(999) else 0
+                    if (cfg.mode == HomeCardMode.COLLAPSED) {
+                        CollapsedCardRow(
+                            title = "Daily movement",
+                            summary = "${numberFmt.format(summary.steps)} steps · ${summary.loggedWorkoutMinutes}m gym",
                             onClick = onOpenStepsStats
                         )
                     } else {
-                        val cardShape = RoundedCornerShape(28.dp)
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(cardShape)
-                                .background(c.surface)
-                                .border(0.75.dp, c.hairline, cardShape)
-                                .padding(horizontal = 20.dp, vertical = 18.dp)
-                        ) {
+                        CardShell(padding = RevoSpacing.lg, onClick = onOpenStepsStats) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("Daily activity", style = MaterialTheme.typography.titleMedium, color = c.label)
-                                TextButton(
-                                    onClick = onOpenStepsStats,
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                                ) {
-                                    Text("Reports", style = MaterialTheme.typography.labelSmall, color = c.accentText)
+                                Text("Daily movement", style = MaterialTheme.typography.titleMedium, color = c.label)
+                                if (summary.stepGoal > 0) {
+                                    RevoProvenanceTag("$goalPct% of ${numberFmt.format(summary.stepGoal)}", c.accentText)
                                 }
                             }
-                            Spacer(Modifier.height(6.dp))
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable(role = Role.Button, onClick = onOpenStepsStats)
-                                    .padding(vertical = 4.dp),
-                                contentAlignment = Alignment.Center
+                            Spacer(Modifier.height(8.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.Bottom,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                ActivityHeartRings(
-                                    stepsProgress = summary.stepsProgress,
-                                    activeTimeProgress = summary.activeTimeProgress,
-                                    caloriesProgress = summary.activityCaloriesProgress,
-                                    size = 196.dp,
-                                    description = ringDescription
+                                Text(
+                                    text = numberFmt.format(summary.steps),
+                                    style = MaterialTheme.typography.displayLarge,
+                                    color = c.label
+                                )
+                                Text(
+                                    text = "steps",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = c.labelSecondary,
+                                    modifier = Modifier.padding(bottom = 8.dp)
                                 )
                             }
+                            Spacer(Modifier.height(10.dp))
+                            // Segmented performance progress track (replaces oversized heart rings)
+                            SegmentedGoalTrack(
+                                progress = if (summary.stepGoal > 0) (summary.steps.toFloat() / summary.stepGoal).coerceIn(0f, 1f) else 0f
+                            )
                             Spacer(Modifier.height(14.dp))
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                RingMetricColumn(
-                                    modifier = Modifier.weight(1f),
-                                    dotColor = ActivityRingColors.stepsFor(c.isLight),
-                                    label = "Steps",
-                                    value = numberFmt.format(summary.steps),
-                                    goalText = if (summary.stepGoal > 0) "/ ${numberFmt.format(summary.stepGoal)}" else "No goal"
-                                )
-                                RingMetricColumn(
-                                    modifier = Modifier.weight(1f),
-                                    dotColor = ActivityRingColors.activeTimeFor(c.isLight),
-                                    label = "Active time",
-                                    value = if (summary.hasTimedWorkoutData) "${summary.loggedWorkoutMinutes} min" else "0 min",
-                                    goalText = if (summary.activeMinutesGoal > 0) "/ ${summary.activeMinutesGoal}m · gym" else "gym"
-                                )
-                                RingMetricColumn(
-                                    modifier = Modifier.weight(1f),
-                                    dotColor = ActivityRingColors.caloriesFor(c.isLight),
-                                    label = "Act. cal",
-                                    value = "${numberFmt.format(summary.estimatedActivityCalories)} kcal",
-                                    goalText = if (summary.activityCaloriesGoal > 0) "/ ${summary.activityCaloriesGoal} est." else "est."
-                                )
-                            }
-                            Spacer(Modifier.height(16.dp))
                             HorizontalDivider(color = c.hairline, thickness = 0.75.dp)
-                            Spacer(Modifier.height(14.dp))
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                SecondaryMetric(
+                            Spacer(Modifier.height(12.dp))
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                RevoMetricBlock(
                                     label = "Distance (est.)",
                                     value = String.format(Locale.getDefault(), "%.2f %s", summary.estimatedDistance, state.settings.distanceUnit.label),
-                                    note = "from stride",
+                                    detail = "from stride",
                                     modifier = Modifier.weight(1f)
                                 )
-                                SecondaryMetric(
-                                    label = "Total calories",
-                                    value = "Unavailable",
-                                    note = "no BMR / HR",
-                                    muted = true,
+                                RevoMetricBlock(
+                                    label = "Active time",
+                                    value = "${summary.loggedWorkoutMinutes} min",
+                                    detail = "logged gym",
                                     modifier = Modifier.weight(1f)
                                 )
-                                SecondaryMetric(
-                                    label = "Workouts",
-                                    value = "${summary.workoutCount} logged",
-                                    note = if (summary.workoutCount > 0 && !summary.hasTimedWorkoutData) "untimed" else "on this day",
+                                RevoMetricBlock(
+                                    label = "Act. cal (est.)",
+                                    value = "${numberFmt.format(summary.estimatedActivityCalories)} kcal",
+                                    detail = "step estimate",
                                     modifier = Modifier.weight(1f)
                                 )
                             }
-                            Spacer(Modifier.height(12.dp))
-                            Text(
-                                text = "Active time reflects logged workout durations only; walking minutes, BMR & total calories are not measured. Calories & distance are step-based estimates.",
-                                style = MaterialTheme.typography.labelSmall.copy(lineHeight = 15.sp),
-                                color = c.labelMuted
-                            )
+                            val dayProv = state.reconciledDaysByDate[selectedDate.toString()]
+                            if (dayProv != null && dayProv.finalSteps != null) {
+                                Spacer(Modifier.height(10.dp))
+                                val src = dayProv.dataOrigins.takeIf { it.isNotEmpty() }?.joinToString(", ")
+                                val fallback = if (dayProv.usedConservativeFallback) " (daily max)" else ""
+                                Text(
+                                    text = "Source: ${dayProv.provenance.label}${if (src != null) " · $src" else ""}$fallback",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = c.labelMuted
+                                )
+                            }
+                        }
+                    }
+                }
+
+                HomeCardId.TODAYS_SESSION -> {
+                    if (cfg.mode == HomeCardMode.COLLAPSED) {
+                        CollapsedCardRow(
+                            title = "Today's training",
+                            summary = plannedRoutine?.name ?: "No workout planned",
+                            onClick = { if (plannedRoutine != null) onStartRoutine(plannedRoutine) else onStartFreestyle() }
+                        )
+                    } else {
+                        CardShell(padding = RevoSpacing.lg) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(1f)) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(RoundedCornerShape(RevoRadius.md))
+                                            .background(c.accentSoft),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(Icons.Rounded.FitnessCenter, contentDescription = null, tint = c.accentText, modifier = Modifier.size(20.dp))
+                                    }
+                                    Column {
+                                        Text(
+                                            if (plannedRoutine != null) "Planned workout" else "No workout planned",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = c.labelSecondary
+                                        )
+                                        Text(
+                                            plannedRoutine?.name ?: "Train freely or build a routine",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = c.label
+                                        )
+                                        if (plannedRoutine != null) {
+                                            val estMin = remember(plannedRoutine) { WarmUpCalculator.estimateDurationMinutes(plannedRoutine) }
+                                            Text("${plannedRoutine.slots.size} exercises · ~$estMin min est.", style = MaterialTheme.typography.labelSmall, color = c.labelMuted)
+                                        }
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                RevoPrimaryButton(
+                                    text = if (plannedRoutine != null) "Start workout" else "Start unplanned",
+                                    onClick = { if (plannedRoutine != null) onStartRoutine(plannedRoutine) else onStartFreestyle() },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (plannedRoutine == null) {
+                                    RevoSecondaryButton(text = "Create routine", onClick = onOpenPlan)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                HomeCardId.HEALTH_SNAPSHOT -> {
+                    if (hasHealthSnapshotData) {
+                        if (cfg.mode == HomeCardMode.COLLAPSED) {
+                            CollapsedCardRow("Health snapshot", "Health Connect metrics · tap to view", onOpenHealthStats)
+                        } else {
+                            CardShell(padding = RevoSpacing.lg, onClick = onOpenHealthStats) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Health snapshot", style = MaterialTheme.typography.titleMedium, color = c.label)
+                                    RevoProvenanceTag("Health Connect", c.recovery)
+                                }
+                                Spacer(Modifier.height(10.dp))
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    latestSleep?.let {
+                                        RevoMetricBlock("Sleep", "${"%.1f".format(it)} h", accent = c.sleep, modifier = Modifier.weight(1f))
+                                    }
+                                    latestRhr?.let {
+                                        RevoMetricBlock("Resting HR", "${it.toInt()} bpm", accent = c.heart, modifier = Modifier.weight(1f))
+                                    }
+                                    latestHrv?.let {
+                                        RevoMetricBlock("HRV", "${it.toInt()} ms", accent = c.recovery, modifier = Modifier.weight(1f))
+                                    }
+                                    latestHcWeight?.let {
+                                        RevoMetricBlock("Weight", "${"%.1f".format(it)} kg", modifier = Modifier.weight(1f))
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -443,25 +525,21 @@ fun TodayScreen(
                     val weekTotal = weekBars.sumOf { (it.second ?: 0).toLong() }
 
                     if (cfg.mode == HomeCardMode.COLLAPSED) {
-                        CollapsedCardRow(
-                            title = "Weekly steps",
-                            summary = "${numberFmt.format(weekTotal)} steps this week",
-                            onClick = onOpenStepsStats
-                        )
+                        CollapsedCardRow("Weekly movement", "${numberFmt.format(weekTotal)} steps this week", onOpenStepsStats)
                     } else {
-                        CardShell(padding = 16.dp, onClick = onOpenStepsStats) {
+                        CardShell(padding = RevoSpacing.lg, onClick = onOpenStepsStats) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("Weekly steps", style = MaterialTheme.typography.titleMedium, color = c.label)
+                                Text("Weekly movement", style = MaterialTheme.typography.titleMedium, color = c.label)
                                 Text(
                                     text = if (selectedBarPair != null) {
-                                        val dLbl = selectedBarPair.first.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault()))
-                                        val valTxt = selectedBarPair.second?.let { numberFmt.format(it) } ?: "no record"
+                                        val dLbl = selectedBarPair.first.format(DateTimeFormatter.ofPattern("EEE d", Locale.getDefault()))
+                                        val valTxt = selectedBarPair.second?.let { numberFmt.format(it) } ?: "No data"
                                         "$dLbl · $valTxt"
-                                    } else "Tap a bar",
+                                    } else "Tap a day",
                                     style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                                     color = c.accentText
                                 )
@@ -476,105 +554,28 @@ fun TodayScreen(
                                     val picked = weekStrip.getOrNull(idx)
                                     if (picked != null && !picked.isFuture) selectedDate = picked.date
                                 },
-                                description = "Weekly recorded steps bar chart; tap a bar to inspect that day"
+                                description = "Weekly recorded steps chart; tap a day to inspect"
                             )
-                        }
-                    }
-                }
-
-                HomeCardId.TODAYS_SESSION -> {
-                    if (cfg.mode == HomeCardMode.COLLAPSED) {
-                        CollapsedCardRow(
-                            title = "Today's session",
-                            summary = plannedRoutine?.name ?: "Rest day · freestyle anytime",
-                            onClick = { if (plannedRoutine != null) onStartRoutine(plannedRoutine) else onStartFreestyle() }
-                        )
-                    } else {
-                        CardShell(padding = 18.dp) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(44.dp)
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(c.accentSoft),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(Icons.Rounded.FitnessCenter, contentDescription = null, tint = c.accentText, modifier = Modifier.size(22.dp))
-                                    }
-                                    Column {
-                                        Text(
-                                            text = if (plannedRoutine != null) "Today's session" else "Rest day",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = c.labelSecondary
-                                        )
-                                        Text(
-                                            text = plannedRoutine?.name ?: "Freestyle anytime",
-                                            style = MaterialTheme.typography.titleLarge,
-                                            color = c.label
-                                        )
-                                        if (plannedRoutine != null) {
-                                            Text(
-                                                text = "${plannedRoutine.slots.size} exercises",
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                color = c.labelMuted
-                                            )
-                                        }
-                                    }
-                                }
-                                Button(
-                                    onClick = { if (plannedRoutine != null) onStartRoutine(plannedRoutine) else onStartFreestyle() },
-                                    colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = c.onAccent),
-                                    shape = CircleShape,
-                                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
-                                ) {
-                                    Text("Start", style = MaterialTheme.typography.labelLarge)
-                                }
-                            }
                         }
                     }
                 }
 
                 HomeCardId.STREAKS -> {
                     if (cfg.mode == HomeCardMode.COLLAPSED) {
-                        CollapsedCardRow(
-                            title = "Streaks",
-                            summary = "Gym ${workoutStreak.current} wks · Steps $stepStreak days",
-                            onClick = { showStreakSheet = true }
-                        )
+                        CollapsedCardRow("Streaks", "Gym ${workoutStreak.current} wks · Steps $stepStreak days") { showStreakSheet = true }
                     } else {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            CardShell(modifier = Modifier.weight(1f), padding = 16.dp, onClick = { showStreakSheet = true }) {
-                                Text("Gym streak", style = MaterialTheme.typography.bodyMedium, color = c.labelSecondary)
-                                Spacer(Modifier.height(6.dp))
-                                Text(
-                                    "${workoutStreak.current} wks",
-                                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 24.sp, fontFeatureSettings = "tnum"),
-                                    color = c.label
-                                )
-                                Text(
-                                    "Best ${workoutStreak.best} · ${workoutStreak.freezesBanked} freeze · tap",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = c.labelMuted
-                                )
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            CardShell(modifier = Modifier.weight(1f), padding = 14.dp, onClick = { showStreakSheet = true }) {
+                                Text("Training streak", style = MaterialTheme.typography.labelSmall, color = c.labelSecondary)
+                                Spacer(Modifier.height(4.dp))
+                                Text("${workoutStreak.current} wks", style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"), color = c.label)
+                                Text("Best ${workoutStreak.best} · ${workoutStreak.freezesBanked} freeze", style = MaterialTheme.typography.labelSmall, color = c.labelMuted)
                             }
-                            CardShell(modifier = Modifier.weight(1f), padding = 16.dp, onClick = onOpenStepsStats) {
-                                Text("Step streak", style = MaterialTheme.typography.bodyMedium, color = c.labelSecondary)
-                                Spacer(Modifier.height(6.dp))
-                                Text(
-                                    "$stepStreak days",
-                                    style = MaterialTheme.typography.titleLarge.copy(fontSize = 24.sp, fontFeatureSettings = "tnum"),
-                                    color = ActivityRingColors.stepsFor(c.isLight)
-                                )
-                                Text(
-                                    if (state.settings.dailyStepGoal > 0) "Goal ${numberFmt.format(state.settings.dailyStepGoal)}" else "Set a goal",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = c.labelMuted
-                                )
+                            CardShell(modifier = Modifier.weight(1f), padding = 14.dp, onClick = onOpenStepsStats) {
+                                Text("Step streak", style = MaterialTheme.typography.labelSmall, color = c.labelSecondary)
+                                Spacer(Modifier.height(4.dp))
+                                Text("$stepStreak days", style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"), color = c.accentText)
+                                Text(if (state.settings.dailyStepGoal > 0) "Goal ${numberFmt.format(state.settings.dailyStepGoal)}" else "No goal", style = MaterialTheme.typography.labelSmall, color = c.labelMuted)
                             }
                         }
                     }
@@ -590,7 +591,7 @@ fun TodayScreen(
                 "Last hardware sync $t · "
             } else ""
             Text(
-                text = "${syncLabel}Low-energy WorkManager sync (no ongoing notification). Local-only storage.",
+                text = "${syncLabel}Offline-first · low-energy sync · no ongoing notification.",
                 style = MaterialTheme.typography.labelSmall,
                 color = c.labelMuted,
                 modifier = Modifier.padding(horizontal = 4.dp)
@@ -619,13 +620,52 @@ fun TodayScreen(
 }
 
 @Composable
-private fun CollapsedCardRow(
-    title: String,
-    summary: String,
+private fun HeaderIconButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    description: String,
     onClick: () -> Unit
 ) {
     val c = TrackerTheme.colors
-    CardShell(padding = 14.dp, onClick = onClick) {
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier
+            .size(36.dp)
+            .clip(RoundedCornerShape(RevoRadius.md))
+            .background(c.surface)
+            .border(0.75.dp, c.hairline, RoundedCornerShape(RevoRadius.md))
+    ) {
+        Icon(icon, contentDescription = description, tint = c.label, modifier = Modifier.size(18.dp))
+    }
+}
+
+@Composable
+private fun SegmentedGoalTrack(
+    progress: Float,
+    segments: Int = 20,
+    modifier: Modifier = Modifier
+) {
+    val c = TrackerTheme.colors
+    val filled = (progress.coerceIn(0f, 1f) * segments).toInt()
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        repeat(segments) { idx ->
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(if (idx < filled) c.accent else c.inactiveViz)
+            )
+        }
+    }
+}
+
+@Composable
+private fun CollapsedCardRow(title: String, summary: String, onClick: () -> Unit) {
+    val c = TrackerTheme.colors
+    CardShell(padding = 12.dp, onClick = onClick) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -647,10 +687,10 @@ private fun WeekStripRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(RevoRadius.md))
             .background(c.surface)
-            .border(0.75.dp, c.hairline, RoundedCornerShape(18.dp))
-            .padding(horizontal = 4.dp, vertical = 8.dp),
+            .border(0.75.dp, c.hairline, RoundedCornerShape(RevoRadius.md))
+            .padding(horizontal = 4.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         days.forEach { day ->
@@ -659,18 +699,16 @@ private fun WeekStripRow(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(RevoRadius.sm))
                     .background(if (selected) c.surfaceRaised else Color.Transparent)
                     .clickable(enabled = !day.isFuture, role = Role.Tab) { onSelect(day.date) }
-                    .padding(vertical = 6.dp)
-                    .semantics {
-                        contentDescription = "${day.date.dayOfWeek.name.lowercase()} ${day.date.dayOfMonth}"
-                    },
+                    .padding(vertical = 5.dp)
+                    .semantics { contentDescription = "${day.date.dayOfWeek.name.lowercase()} ${day.date.dayOfMonth}" },
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
-                    text = dayLetter,
+                    dayLetter,
                     style = MaterialTheme.typography.labelSmall,
                     color = when {
                         selected -> c.label
@@ -680,7 +718,7 @@ private fun WeekStripRow(
                 )
                 Box(
                     modifier = Modifier
-                        .size(26.dp)
+                        .size(24.dp)
                         .clip(CircleShape)
                         .background(
                             when {
@@ -692,9 +730,9 @@ private fun WeekStripRow(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = day.date.dayOfMonth.toString(),
+                        day.date.dayOfMonth.toString(),
                         style = MaterialTheme.typography.labelLarge.copy(
-                            fontSize = 12.sp,
+                            fontSize = 11.sp,
                             fontFeatureSettings = "tnum",
                             fontWeight = if (selected || day.isToday) FontWeight.Bold else FontWeight.Medium
                         ),
@@ -705,67 +743,25 @@ private fun WeekStripRow(
                         }
                     )
                 }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(3.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.height(6.dp)
-                ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.height(5.dp)) {
                     if (day.hasSteps) {
                         Box(
                             modifier = Modifier
-                                .size(5.dp)
+                                .size(4.dp)
                                 .clip(CircleShape)
-                                .background(
-                                    if (day.goalMet) ActivityRingColors.stepsFor(c.isLight)
-                                    else ActivityRingColors.stepsFor(c.isLight).copy(alpha = 0.45f)
-                                )
+                                .background(if (day.goalMet) c.accent else c.accent.copy(alpha = 0.45f))
                         )
                     }
                     if (day.hasWorkout) {
                         Box(
                             modifier = Modifier
-                                .size(5.dp)
+                                .size(4.dp)
                                 .clip(CircleShape)
-                                .background(ActivityRingColors.activeTimeFor(c.isLight))
+                                .background(c.recovery)
                         )
                     }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun RingMetricColumn(
-    dotColor: Color,
-    label: String,
-    value: String,
-    goalText: String,
-    modifier: Modifier = Modifier
-) {
-    val c = TrackerTheme.colors
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(dotColor))
-            Text(label, style = MaterialTheme.typography.labelSmall, color = c.labelSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        Text(value, style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"), color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(goalText, style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"), color = c.labelMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-@Composable
-private fun SecondaryMetric(
-    label: String,
-    value: String,
-    note: String,
-    modifier: Modifier = Modifier,
-    muted: Boolean = false
-) {
-    val c = TrackerTheme.colors
-    Column(modifier = modifier.padding(end = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = c.labelMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(value, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"), color = if (muted) c.labelSecondary else c.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(note, style = MaterialTheme.typography.labelSmall, color = c.labelMuted, maxLines = 1, textAlign = TextAlign.Start)
     }
 }

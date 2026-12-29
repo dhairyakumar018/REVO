@@ -36,8 +36,14 @@ data class AppSettings(
     val effortScale: EffortScale = EffortScale.RIR,
     val oneRmFormula: OneRmFormula = OneRmFormula.EPLEY,
     val freezeRule: FreezeRule = FreezeRule.GENTLE,
-    val accentKey: String = "lime",
+    val accentKey: String = "ember",
     val themeMode: String = "dark",
+    val reducedMotion: Boolean = false,
+    val hapticsEnabled: Boolean = true,
+    val onboardingCompleted: Boolean = false,
+    val equipmentProfileId: String = "full-gym",
+    val recentExerciseIds: Set<String> = emptySet(),
+    val showHealthSnapshotOnHome: Boolean = true,
     val activeWorkoutDraftJson: String = "",
     val favouriteExerciseIds: Set<String> = emptySet(),
     val homeLayoutJson: String = "",
@@ -45,6 +51,16 @@ data class AppSettings(
     val autoBackupKeepCount: Int = 3,
     val autoBackupFolderUri: String = "",
     val lastAutoBackupMs: Long = 0L,
+    val hcConnected: Boolean = false,
+    val hcEnabledCategories: Set<String> = setOf("ACTIVITY", "WORKOUTS", "BODY"),
+    val hcImportRange: String = "ALL_HISTORY",
+    val hcFreshnessMinutes: Int = 15,
+    val hcLastSyncMs: Long = 0L,
+    val hcLastSyncStatus: String = "IDLE",
+    val hcLastSyncError: String = "",
+    val hcEarliestDate: String = "",
+    val hcLatestDate: String = "",
+    val hcHistoryRestricted: Boolean = false,
     val seededSyntheticData: Boolean = false,
     val purgedLegacySampleData: Boolean = false,
     val currentDate: String = "",
@@ -73,6 +89,12 @@ class PreferencesRepository(private val context: Context) {
         val FREEZE_RULE = stringPreferencesKey("freeze_rule")
         val ACCENT_KEY = stringPreferencesKey("accent_key")
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val REDUCED_MOTION = booleanPreferencesKey("reduced_motion")
+        val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
+        val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
+        val EQUIPMENT_PROFILE_ID = stringPreferencesKey("equipment_profile_id")
+        val RECENT_EXERCISES = stringSetPreferencesKey("recent_exercises")
+        val SHOW_HEALTH_SNAPSHOT = booleanPreferencesKey("show_health_snapshot")
         val ACTIVE_WORKOUT_DRAFT_JSON = stringPreferencesKey("active_workout_draft_json")
         val FAVOURITE_EXERCISES = stringSetPreferencesKey("favourite_exercises")
         val HOME_LAYOUT_JSON = stringPreferencesKey("home_layout_json")
@@ -80,6 +102,16 @@ class PreferencesRepository(private val context: Context) {
         val AUTO_BACKUP_KEEP = intPreferencesKey("auto_backup_keep")
         val AUTO_BACKUP_FOLDER_URI = stringPreferencesKey("auto_backup_folder_uri")
         val LAST_AUTO_BACKUP_MS = longPreferencesKey("last_auto_backup_ms")
+        val HC_CONNECTED = booleanPreferencesKey("hc_connected")
+        val HC_ENABLED_CATEGORIES = stringSetPreferencesKey("hc_enabled_categories")
+        val HC_IMPORT_RANGE = stringPreferencesKey("hc_import_range")
+        val HC_FRESHNESS_MIN = intPreferencesKey("hc_freshness_minutes")
+        val HC_LAST_SYNC_MS = longPreferencesKey("hc_last_sync_ms")
+        val HC_LAST_SYNC_STATUS = stringPreferencesKey("hc_last_sync_status")
+        val HC_LAST_SYNC_ERROR = stringPreferencesKey("hc_last_sync_error")
+        val HC_EARLIEST_DATE = stringPreferencesKey("hc_earliest_date")
+        val HC_LATEST_DATE = stringPreferencesKey("hc_latest_date")
+        val HC_HISTORY_RESTRICTED = booleanPreferencesKey("hc_history_restricted")
         val SEEDED_SYNTHETIC = booleanPreferencesKey("seeded_synthetic")
         val PURGED_LEGACY_SAMPLE = booleanPreferencesKey("purged_legacy_sample_v2")
         val CURRENT_DATE = stringPreferencesKey("current_date")
@@ -106,8 +138,14 @@ class PreferencesRepository(private val context: Context) {
             effortScale = runCatching { EffortScale.valueOf(p[Keys.EFFORT_SCALE] ?: "RIR") }.getOrDefault(EffortScale.RIR),
             oneRmFormula = runCatching { OneRmFormula.valueOf(p[Keys.ONE_RM_FORMULA] ?: "EPLEY") }.getOrDefault(OneRmFormula.EPLEY),
             freezeRule = runCatching { FreezeRule.valueOf(p[Keys.FREEZE_RULE] ?: "GENTLE") }.getOrDefault(FreezeRule.GENTLE),
-            accentKey = p[Keys.ACCENT_KEY] ?: "lime",
+            accentKey = p[Keys.ACCENT_KEY] ?: "ember",
             themeMode = p[Keys.THEME_MODE] ?: "dark",
+            reducedMotion = p[Keys.REDUCED_MOTION] ?: false,
+            hapticsEnabled = p[Keys.HAPTICS_ENABLED] ?: true,
+            onboardingCompleted = p[Keys.ONBOARDING_COMPLETED] ?: false,
+            equipmentProfileId = p[Keys.EQUIPMENT_PROFILE_ID] ?: "full-gym",
+            recentExerciseIds = p[Keys.RECENT_EXERCISES] ?: emptySet(),
+            showHealthSnapshotOnHome = p[Keys.SHOW_HEALTH_SNAPSHOT] ?: true,
             activeWorkoutDraftJson = p[Keys.ACTIVE_WORKOUT_DRAFT_JSON] ?: "",
             favouriteExerciseIds = p[Keys.FAVOURITE_EXERCISES] ?: emptySet(),
             homeLayoutJson = p[Keys.HOME_LAYOUT_JSON] ?: "",
@@ -115,6 +153,16 @@ class PreferencesRepository(private val context: Context) {
             autoBackupKeepCount = (p[Keys.AUTO_BACKUP_KEEP] ?: 3).coerceIn(0, 5),
             autoBackupFolderUri = p[Keys.AUTO_BACKUP_FOLDER_URI] ?: "",
             lastAutoBackupMs = p[Keys.LAST_AUTO_BACKUP_MS] ?: 0L,
+            hcConnected = p[Keys.HC_CONNECTED] ?: false,
+            hcEnabledCategories = p[Keys.HC_ENABLED_CATEGORIES] ?: setOf("ACTIVITY", "WORKOUTS", "BODY"),
+            hcImportRange = p[Keys.HC_IMPORT_RANGE] ?: "ALL_HISTORY",
+            hcFreshnessMinutes = (p[Keys.HC_FRESHNESS_MIN] ?: 15).coerceIn(5, 1440),
+            hcLastSyncMs = p[Keys.HC_LAST_SYNC_MS] ?: 0L,
+            hcLastSyncStatus = p[Keys.HC_LAST_SYNC_STATUS] ?: "IDLE",
+            hcLastSyncError = p[Keys.HC_LAST_SYNC_ERROR] ?: "",
+            hcEarliestDate = p[Keys.HC_EARLIEST_DATE] ?: "",
+            hcLatestDate = p[Keys.HC_LATEST_DATE] ?: "",
+            hcHistoryRestricted = p[Keys.HC_HISTORY_RESTRICTED] ?: false,
             seededSyntheticData = p[Keys.SEEDED_SYNTHETIC] ?: false,
             purgedLegacySampleData = p[Keys.PURGED_LEGACY_SAMPLE] ?: false,
             currentDate = p[Keys.CURRENT_DATE] ?: "",
@@ -145,6 +193,15 @@ class PreferencesRepository(private val context: Context) {
     suspend fun setFreezeRule(rule: FreezeRule) = context.settingsStore.edit { it[Keys.FREEZE_RULE] = rule.name }
     suspend fun setAccentKey(key: String) = context.settingsStore.edit { it[Keys.ACCENT_KEY] = key }
     suspend fun setThemeMode(mode: String) = context.settingsStore.edit { it[Keys.THEME_MODE] = mode }
+    suspend fun setReducedMotion(enabled: Boolean) = context.settingsStore.edit { it[Keys.REDUCED_MOTION] = enabled }
+    suspend fun setHapticsEnabled(enabled: Boolean) = context.settingsStore.edit { it[Keys.HAPTICS_ENABLED] = enabled }
+    suspend fun setOnboardingCompleted(done: Boolean) = context.settingsStore.edit { it[Keys.ONBOARDING_COMPLETED] = done }
+    suspend fun setEquipmentProfileId(id: String) = context.settingsStore.edit { it[Keys.EQUIPMENT_PROFILE_ID] = id }
+    suspend fun setShowHealthSnapshotOnHome(show: Boolean) = context.settingsStore.edit { it[Keys.SHOW_HEALTH_SNAPSHOT] = show }
+    suspend fun recordRecentExercise(exerciseId: String) = context.settingsStore.edit { prefs ->
+        val updated = (listOf(exerciseId) + (prefs[Keys.RECENT_EXERCISES] ?: emptySet()).filterNot { it == exerciseId }).take(12).toSet()
+        prefs[Keys.RECENT_EXERCISES] = updated
+    }
     suspend fun saveActiveWorkoutDraftJson(json: String) = context.settingsStore.edit {
         if (json.isBlank()) it.remove(Keys.ACTIVE_WORKOUT_DRAFT_JSON)
         else it[Keys.ACTIVE_WORKOUT_DRAFT_JSON] = json
@@ -158,6 +215,32 @@ class PreferencesRepository(private val context: Context) {
     suspend fun setAutoBackupKeepCount(count: Int) = context.settingsStore.edit { it[Keys.AUTO_BACKUP_KEEP] = count.coerceIn(0, 5) }
     suspend fun setAutoBackupFolderUri(uri: String) = context.settingsStore.edit { it[Keys.AUTO_BACKUP_FOLDER_URI] = uri }
     suspend fun setLastAutoBackupMs(ms: Long) = context.settingsStore.edit { it[Keys.LAST_AUTO_BACKUP_MS] = ms }
+    suspend fun setHcConnected(connected: Boolean) = context.settingsStore.edit { it[Keys.HC_CONNECTED] = connected }
+    suspend fun setHcEnabledCategories(cats: Set<String>) = context.settingsStore.edit { it[Keys.HC_ENABLED_CATEGORIES] = cats }
+    suspend fun setHcImportRange(range: String) = context.settingsStore.edit { it[Keys.HC_IMPORT_RANGE] = range }
+    suspend fun setHcSyncMetadata(
+        lastSyncMs: Long,
+        status: String,
+        error: String,
+        earliestDate: String? = null,
+        latestDate: String? = null,
+        historyRestricted: Boolean? = null
+    ) = context.settingsStore.edit {
+        it[Keys.HC_LAST_SYNC_MS] = lastSyncMs
+        it[Keys.HC_LAST_SYNC_STATUS] = status
+        it[Keys.HC_LAST_SYNC_ERROR] = error
+        if (earliestDate != null) it[Keys.HC_EARLIEST_DATE] = earliestDate
+        if (latestDate != null) it[Keys.HC_LATEST_DATE] = latestDate
+        if (historyRestricted != null) it[Keys.HC_HISTORY_RESTRICTED] = historyRestricted
+    }
+    suspend fun clearHcMetadataOnDelete() = context.settingsStore.edit {
+        it[Keys.HC_LAST_SYNC_MS] = 0L
+        it[Keys.HC_LAST_SYNC_STATUS] = "IDLE"
+        it[Keys.HC_LAST_SYNC_ERROR] = ""
+        it[Keys.HC_EARLIEST_DATE] = ""
+        it[Keys.HC_LATEST_DATE] = ""
+        it[Keys.HC_HISTORY_RESTRICTED] = false
+    }
     suspend fun markSeeded() = context.settingsStore.edit { it[Keys.SEEDED_SYNTHETIC] = true }
     suspend fun markLegacySampleDataPurged() = context.settingsStore.edit { it[Keys.PURGED_LEGACY_SAMPLE] = true }
 

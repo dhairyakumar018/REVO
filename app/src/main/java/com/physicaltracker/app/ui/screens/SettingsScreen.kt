@@ -18,14 +18,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,30 +41,46 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.physicaltracker.app.BuildConfig
 import com.physicaltracker.app.ui.TrackerUiState
 import com.physicaltracker.app.ui.components.CardShell
+import com.physicaltracker.app.ui.components.RevoPrimaryButton
+import com.physicaltracker.app.ui.components.RevoProvenanceTag
+import com.physicaltracker.app.ui.components.RevoSecondaryButton
 import com.physicaltracker.app.ui.theme.AccentPreset
+import com.physicaltracker.app.ui.theme.RevoRadius
+import com.physicaltracker.app.ui.theme.RevoSpacing
 import com.physicaltracker.app.ui.theme.ThemeMode
 import com.physicaltracker.app.ui.theme.TrackerTheme
 import com.physicaltracker.core.gym.EffortScale
+import com.physicaltracker.core.gym.EquipmentProfile
 import com.physicaltracker.core.gym.FreezeRule
 import com.physicaltracker.core.gym.OneRmFormula
 import com.physicaltracker.core.gym.WeightUnit
-import com.physicaltracker.core.steps.DayStartRule
+import com.physicaltracker.core.health.HealthConnectConnectionState
 import com.physicaltracker.core.steps.DistanceUnit
 import com.physicaltracker.core.steps.StepMetrics
+import java.text.NumberFormat
 
+/**
+ * REVO Human Settings organized into clear sections:
+ * Appearance · Activity · Training · Health Connect · Exercise media · Data & privacy · About REVO.
+ */
 @Composable
 fun SettingsScreen(
     state: TrackerUiState,
     onBack: () -> Unit,
+    onOpenHealthConnect: () -> Unit,
     onOpenBackup: () -> Unit,
+    onOpenDiagnostics: () -> Unit,
+    onOpenMediaPacks: () -> Unit,
     onThemeMode: (ThemeMode) -> Unit,
+    onReducedMotion: (Boolean) -> Unit,
+    onHapticsEnabled: (Boolean) -> Unit,
+    onEquipmentProfile: (String) -> Unit,
     onWeightUnit: (WeightUnit) -> Unit,
     onDistanceUnit: (DistanceUnit) -> Unit,
     onDailyGoal: (Int) -> Unit,
@@ -97,7 +113,7 @@ fun SettingsScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
@@ -108,31 +124,34 @@ fun SettingsScreen(
 
         LazyColumn(
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(RevoSpacing.md)
         ) {
-            // Appearance (Theme mode + accent picker)
+            // Appearance
             item {
-                CardShell(padding = 16.dp) {
+                CardShell(padding = RevoSpacing.lg) {
                     Text("Appearance", style = MaterialTheme.typography.titleMedium, color = c.label)
                     Spacer(Modifier.height(10.dp))
-                    ChipRow(
-                        label = "Theme",
-                        options = ThemeMode.entries.map { it to it.label },
-                        selected = ThemeMode.fromKey(s.themeMode),
-                        onSelect = onThemeMode
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Text("Accent color", style = MaterialTheme.typography.bodyMedium, color = c.labelSecondary)
+                    ChipRow("Theme", ThemeMode.entries.map { it to it.label }, ThemeMode.fromKey(s.themeMode), onThemeMode)
+                    Spacer(Modifier.height(10.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Reduced motion", style = MaterialTheme.typography.bodyMedium, color = c.label)
+                            Text("Skip splash reveal and decorative animations", style = MaterialTheme.typography.labelSmall, color = c.labelMuted)
+                        }
+                        Switch(checked = s.reducedMotion, onCheckedChange = onReducedMotion)
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Text("Accent", style = MaterialTheme.typography.bodyMedium, color = c.labelSecondary)
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         AccentPreset.entries.forEach { preset ->
-                            val selected = preset.key == s.accentKey
+                            val selected = preset.key.equals(s.accentKey, ignoreCase = true)
                             Box(
                                 modifier = Modifier
-                                    .size(36.dp)
+                                    .size(34.dp)
                                     .clip(CircleShape)
-                                    .background(preset.color)
-                                    .border(if (selected) 3.dp else 0.dp, c.label, CircleShape)
+                                    .background(if (c.isLight) preset.lightColor else preset.color)
+                                    .border(if (selected) 2.5.dp else 0.dp, c.label, CircleShape)
                                     .clickable(role = Role.RadioButton) { onAccentKey(preset.key) }
                             )
                         }
@@ -140,197 +159,152 @@ fun SettingsScreen(
                 }
             }
 
-            // Units
+            // Activity
             item {
-                CardShell(padding = 16.dp) {
-                    Text("Units", style = MaterialTheme.typography.titleMedium, color = c.label)
+                CardShell(padding = RevoSpacing.lg) {
+                    Text("Activity", style = MaterialTheme.typography.titleMedium, color = c.label)
                     Spacer(Modifier.height(10.dp))
-                    ChipRow(
-                        label = "Load",
-                        options = WeightUnit.entries.map { it to it.label.uppercase() },
-                        selected = s.weightUnit,
-                        onSelect = onWeightUnit
-                    )
+                    ChipRow("Distance", DistanceUnit.entries.map { it to it.label.uppercase() }, s.distanceUnit, onDistanceUnit)
                     Spacer(Modifier.height(8.dp))
                     ChipRow(
-                        label = "Distance",
-                        options = DistanceUnit.entries.map { it to it.label.uppercase() },
-                        selected = s.distanceUnit,
-                        onSelect = onDistanceUnit
+                        "Step goal",
+                        StepMetrics.GOAL_PRESETS.map { it to if (it == 0) "Off" else "${it / 1000}k" },
+                        s.dailyStepGoal,
+                        onDailyGoal
                     )
-                }
-            }
-
-            // Steps settings
-            item {
-                CardShell(padding = 16.dp) {
-                    Text("Step tracking", style = MaterialTheme.typography.titleMedium, color = c.label)
-                    Spacer(Modifier.height(10.dp))
-                    ChipRow(
-                        label = "Goal",
-                        options = StepMetrics.GOAL_PRESETS.map { it to if (it == 0) "Off" else "${it / 1000}k" },
-                        selected = s.dailyStepGoal,
-                        onSelect = onDailyGoal
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = if (s.dailyStepGoal > 0) "Current: ${java.text.NumberFormat.getIntegerInstance().format(s.dailyStepGoal)} steps" else "Current: goal off",
+                            if (s.dailyStepGoal > 0) "Current: ${NumberFormat.getIntegerInstance().format(s.dailyStepGoal)} steps" else "Goal disabled",
                             style = MaterialTheme.typography.labelSmall,
                             color = c.labelMuted
                         )
-                        TextButton(
-                            onClick = { showCustomStepGoal = true },
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                        ) {
+                        TextButton(onClick = { showCustomStepGoal = true }) {
                             Text("Custom goal", style = MaterialTheme.typography.labelSmall, color = c.accentText)
                         }
                     }
+                    ChipRow("Day start", listOf(0, 2, 3, 4).map { it to String.format("%02d:00", it) }, s.dayStartHour, onDayStartHour)
                     Spacer(Modifier.height(8.dp))
-                    ChipRow(
-                        label = "Active min",
-                        options = listOf(30, 45, 60, 90).map { it to "${it}m" },
-                        selected = s.dailyActiveMinutesGoal,
-                        onSelect = onDailyActiveMinutesGoal
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    ChipRow(
-                        label = "Cal goal*",
-                        options = listOf(200, 350, 500, 700).map { it to "$it" },
-                        selected = s.dailyActivityCaloriesGoal,
-                        onSelect = onDailyActivityCaloriesGoal
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    ChipRow(
-                        label = "Day start",
-                        options = listOf(0, 2, 3, 4).map { it to String.format("%02d:00", it) },
-                        selected = s.dayStartHour,
-                        onSelect = onDayStartHour
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "*Activity calories are heuristic estimates from steps & weight (${s.heightCm} cm · est. stride ${"%.1f".format(s.stepLengthCm)} cm).",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = c.labelMuted
-                    )
+                    SettingsLinkRow("Tracking status", "Sensor, permissions & background sync", onOpenDiagnostics)
                 }
             }
 
-            // Training settings
+            // Training
             item {
-                CardShell(padding = 16.dp) {
+                CardShell(padding = RevoSpacing.lg) {
                     Text("Training", style = MaterialTheme.typography.titleMedium, color = c.label)
                     Spacer(Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                    ChipRow("Load unit", WeightUnit.entries.map { it to it.label.uppercase() }, s.weightUnit, onWeightUnit)
+                    Spacer(Modifier.height(8.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
                             Text("Auto-start rest timer", style = MaterialTheme.typography.bodyMedium, color = c.label)
-                            Text("Start countdown after checking off a set", style = MaterialTheme.typography.labelSmall, color = c.labelMuted)
+                            Text("Start countdown when completing a set", style = MaterialTheme.typography.labelSmall, color = c.labelMuted)
                         }
                         Switch(checked = s.autoStartRestTimer, onCheckedChange = onAutoStartRest)
                     }
-                    Spacer(Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Rest duration", style = MaterialTheme.typography.bodyMedium, color = c.labelSecondary)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Haptic feedback", style = MaterialTheme.typography.bodyMedium, color = c.label)
+                            Text("Subtle pulse on set completion & timers", style = MaterialTheme.typography.labelSmall, color = c.labelMuted)
+                        }
+                        Switch(checked = s.hapticsEnabled, onCheckedChange = onHapticsEnabled)
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Default rest", style = MaterialTheme.typography.bodyMedium, color = c.labelSecondary)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             IconButton(
                                 onClick = { onRestSec((s.defaultRestSec - 15).coerceAtLeast(15)) },
-                                modifier = Modifier.size(32.dp).clip(CircleShape).background(c.surfaceRaised)
+                                modifier = Modifier.size(32.dp).clip(RoundedCornerShape(RevoRadius.sm)).background(c.surfaceRaised)
                             ) {
-                                Icon(Icons.Rounded.Remove, contentDescription = "Decrease rest timer", tint = c.label, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Rounded.Remove, contentDescription = "Decrease rest", tint = c.label, modifier = Modifier.size(16.dp))
                             }
-                            Text(
-                                "${s.defaultRestSec}s",
-                                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                                color = c.accentText
-                            )
+                            Text("${s.defaultRestSec}s", style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"), color = c.accentText)
                             IconButton(
                                 onClick = { onRestSec((s.defaultRestSec + 15).coerceAtMost(600)) },
-                                modifier = Modifier.size(32.dp).clip(CircleShape).background(c.surfaceRaised)
+                                modifier = Modifier.size(32.dp).clip(RoundedCornerShape(RevoRadius.sm)).background(c.surfaceRaised)
                             ) {
-                                Icon(Icons.Rounded.Add, contentDescription = "Increase rest timer", tint = c.label, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Rounded.Add, contentDescription = "Increase rest", tint = c.label, modifier = Modifier.size(16.dp))
                             }
                         }
                     }
                     Spacer(Modifier.height(8.dp))
-                    ChipRow(
-                        label = "Effort",
-                        options = EffortScale.entries.map { it to it.name },
-                        selected = s.effortScale,
-                        onSelect = onEffortScale
-                    )
+                    Text("Equipment profile", style = MaterialTheme.typography.bodyMedium, color = c.labelSecondary)
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        EquipmentProfile.PRESETS.take(3).forEach { profile ->
+                            val selected = s.equipmentProfileId == profile.id
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(RevoRadius.sm))
+                                    .background(if (selected) c.accentSoft else c.surfaceRaised)
+                                    .border(0.75.dp, if (selected) c.accent else c.hairline, RoundedCornerShape(RevoRadius.sm))
+                                    .clickable(role = Role.RadioButton) { onEquipmentProfile(profile.id) }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Text(profile.name, style = MaterialTheme.typography.labelSmall, color = if (selected) c.accentText else c.labelSecondary)
+                            }
+                        }
+                    }
                     Spacer(Modifier.height(8.dp))
-                    ChipRow(
-                        label = "1RM",
-                        options = listOf(OneRmFormula.EPLEY to "Epley", OneRmFormula.BRZYCKI to "Brzycki", OneRmFormula.WEIGHTED to "Blend"),
-                        selected = s.oneRmFormula,
-                        onSelect = onOneRmFormula
-                    )
+                    ChipRow("Effort", EffortScale.entries.map { it to it.name }, s.effortScale, onEffortScale)
                     Spacer(Modifier.height(8.dp))
-                    ChipRow(
-                        label = "Freezes",
-                        options = FreezeRule.entries.map { it to it.name.lowercase().replaceFirstChar { ch -> ch.uppercase() } },
-                        selected = s.freezeRule,
-                        onSelect = onFreezeRule
-                    )
+                    ChipRow("1RM", listOf(OneRmFormula.EPLEY to "Epley", OneRmFormula.BRZYCKI to "Brzycki", OneRmFormula.WEIGHTED to "Blend"), s.oneRmFormula, onOneRmFormula)
+                    Spacer(Modifier.height(8.dp))
+                    ChipRow("Freezes", FreezeRule.entries.map { it to it.name.lowercase().replaceFirstChar { ch -> ch.uppercase() } }, s.freezeRule, onFreezeRule)
                 }
             }
 
-            // Data backup & export
+            // Health Connect
             item {
-                CardShell(padding = 16.dp, onClick = onOpenBackup) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Backup & auto-backup", style = MaterialTheme.typography.titleMedium, color = c.label)
-                            Text("Local JSON/CSV export, safe restore, scheduled folder backups & step reset.", style = MaterialTheme.typography.bodyMedium, color = c.labelSecondary)
+                val (hcLabel, hcColor) = when (state.hcConnectionState) {
+                    HealthConnectConnectionState.CONNECTED -> "Connected" to c.success
+                    HealthConnectConnectionState.DISCONNECTED -> "Not connected" to c.labelMuted
+                    HealthConnectConnectionState.PROVIDER_MISSING -> "Not installed" to c.warning
+                    HealthConnectConnectionState.UPDATE_REQUIRED -> "Update needed" to c.warning
+                    HealthConnectConnectionState.UNSUPPORTED -> "Android 9+" to c.labelMuted
+                }
+                CardShell(padding = RevoSpacing.lg, onClick = onOpenHealthConnect) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Health Connect", style = MaterialTheme.typography.titleMedium, color = c.label)
+                            Text("Optional historical sync & step reconciliation.", style = MaterialTheme.typography.bodyMedium, color = c.labelSecondary)
                         }
-                        Text("Open →", style = MaterialTheme.typography.labelLarge, color = c.accentText)
+                        RevoProvenanceTag(hcLabel, hcColor)
                     }
+                }
+            }
+
+            // Exercise media
+            item {
+                CardShell(padding = RevoSpacing.lg, onClick = onOpenMediaPacks) {
+                    SettingsLinkRow("Exercise media & credits", "${state.exerciseMediaUris.size} user-attached · MIT anatomy", onOpenMediaPacks)
+                }
+            }
+
+            // Data & privacy
+            item {
+                CardShell(padding = RevoSpacing.lg, onClick = onOpenBackup) {
+                    SettingsLinkRow("Data & privacy", "Local backup, restore, CSV export & step reset", onOpenBackup)
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        Button(
-                            onClick = onExportJson,
-                            colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = c.onAccent),
-                            shape = CircleShape,
-                            modifier = Modifier.weight(1f)
-                        ) { Text("Export JSON") }
-                        Button(
-                            onClick = onImportFile,
-                            colors = ButtonDefaults.buttonColors(containerColor = c.surfaceRaised, contentColor = c.label),
-                            shape = CircleShape,
-                            modifier = Modifier.weight(1f)
-                        ) { Text("Import") }
+                        RevoPrimaryButton(text = "Export JSON", onClick = onExportJson, modifier = Modifier.weight(1f))
+                        RevoSecondaryButton(text = "Import", onClick = onImportFile, modifier = Modifier.weight(1f))
                     }
                 }
             }
 
-            // Diagnostics & licensing
+            // About REVO
             item {
-                CardShell(padding = 16.dp) {
-                    Text("Build & sensor status", style = MaterialTheme.typography.titleMedium, color = c.label)
+                CardShell(padding = RevoSpacing.lg) {
+                    Text("About REVO", style = MaterialTheme.typography.titleMedium, color = c.label)
                     Spacer(Modifier.height(6.dp))
-                    Text("Flavor: ${BuildConfig.FLAVOR_LABEL}", style = MaterialTheme.typography.bodyMedium, color = c.labelSecondary)
-                    Text("Step sensor: ${state.sensorAvailability.name}", style = MaterialTheme.typography.bodyMedium, color = c.labelSecondary)
-                    Text("Capture mode: Hardware counter + WorkManager (15 min, no foreground service or notice)", style = MaterialTheme.typography.bodyMedium, color = c.labelSecondary)
-                    Text("License: AGPL-3.0-or-later (clean-room Kotlin/Compose)", style = MaterialTheme.typography.bodyMedium, color = c.labelSecondary)
+                    Text("Version: ${BuildConfig.VERSION_NAME} (${BuildConfig.FLAVOR_LABEL})", style = MaterialTheme.typography.bodyMedium, color = c.labelSecondary)
+                    Text("Repository: https://github.com/dhairyakumar018/REVO", style = MaterialTheme.typography.bodyMedium, color = c.labelSecondary)
+                    Text("License: AGPL-3.0-or-later", style = MaterialTheme.typography.bodyMedium, color = c.labelSecondary)
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "References: openGym (Duarte Santos, AGPL-3.0) and Stepsy (nvllz, GPL-3.0). No Gym visual media or Google Play Services bundled.",
+                        "Anatomy vector geometry derived from MuscleMap by Melih Colpan (MIT). Inspired by openGym (Duarte Santos, AGPL-3.0) and Stepsy (nvllz, GPL-3.0). No Gym visual media or cloud services bundled.",
                         style = MaterialTheme.typography.labelSmall,
                         color = c.labelMuted
                     )
@@ -356,8 +330,7 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    val v = goalInput.toIntOrNull()?.coerceIn(0, 100_000)
-                    if (v != null) onDailyGoal(v)
+                    goalInput.toIntOrNull()?.coerceIn(0, 100_000)?.let(onDailyGoal)
                     showCustomStepGoal = false
                 }) { Text("Save", color = c.accentText) }
             },
@@ -365,6 +338,26 @@ fun SettingsScreen(
                 TextButton(onClick = { showCustomStepGoal = false }) { Text("Cancel", color = c.labelSecondary) }
             }
         )
+    }
+}
+
+@Composable
+private fun SettingsLinkRow(title: String, subtitle: String, onClick: () -> Unit) {
+    val c = TrackerTheme.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(RevoRadius.sm))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = c.label)
+            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = c.labelMuted)
+        }
+        Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = c.labelMuted)
     }
 }
 
@@ -382,15 +375,15 @@ private fun <T> ChipRow(
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = c.labelSecondary)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             options.forEach { (value, text) ->
                 val isSelected = value == selected
                 Box(
                     modifier = Modifier
-                        .clip(CircleShape)
+                        .clip(RoundedCornerShape(RevoRadius.sm))
                         .background(if (isSelected) c.accent else c.surfaceRaised)
                         .clickable(role = Role.RadioButton) { onSelect(value) }
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                        .padding(horizontal = 9.dp, vertical = 6.dp)
                 ) {
                     Text(text, style = MaterialTheme.typography.labelSmall, color = if (isSelected) c.onAccent else c.label)
                 }
