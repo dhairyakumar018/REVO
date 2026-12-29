@@ -23,8 +23,10 @@ import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.FitnessCenter
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -114,6 +116,7 @@ fun TodayScreen(
     var selectedDate by remember(today) { mutableStateOf(today) }
     var showCustomize by remember { mutableStateOf(false) }
     var showStreakSheet by remember { mutableStateOf(false) }
+    var showActiveTimeInfo by remember { mutableStateOf(false) }
 
     val homeLayout = remember(state.settings.homeLayoutJson) {
         HomeLayoutCodec.decode(state.settings.homeLayoutJson)
@@ -149,6 +152,7 @@ fun TodayScreen(
         selectedDate,
         effectiveStepDays,
         state.workouts,
+        state.activeTimeDaysByDate,
         state.settings.dailyStepGoal,
         state.settings.dailyActiveMinutesGoal,
         state.settings.dailyActivityCaloriesGoal,
@@ -165,7 +169,8 @@ fun TodayScreen(
             activityCaloriesGoal = state.settings.dailyActivityCaloriesGoal,
             stepLengthCm = state.settings.stepLengthCm,
             weightKg = state.settings.userWeightKg,
-            distanceUnit = state.settings.distanceUnit
+            distanceUnit = state.settings.distanceUnit,
+            reconciledActiveTime = state.activeTimeDaysByDate[selectedDate.toString()]
         )
     }
 
@@ -352,7 +357,7 @@ fun TodayScreen(
                     if (cfg.mode == HomeCardMode.COLLAPSED) {
                         CollapsedCardRow(
                             title = "Daily movement",
-                            summary = "${numberFmt.format(summary.steps)} steps · ${summary.loggedWorkoutMinutes}m gym",
+                            summary = "${numberFmt.format(summary.steps)} steps · ${summary.activeTimeMinutes?.let { "${it}m active" } ?: "— active"}",
                             onClick = onOpenStepsStats
                         )
                     } else {
@@ -400,11 +405,21 @@ fun TodayScreen(
                                     detail = "from stride",
                                     modifier = Modifier.weight(1f)
                                 )
+                                val activeValue = summary.activeTimeMinutes?.let { "$it min" } ?: "—"
+                                val activeDetail = when (summary.activeTimeProvenance) {
+                                    com.physicaltracker.core.health.HealthRecordProvenance.RECONCILED -> "REVO + HC"
+                                    com.physicaltracker.core.health.HealthRecordProvenance.EXTERNAL_APP,
+                                    com.physicaltracker.core.health.HealthRecordProvenance.HEALTH_CONNECT -> "Health Connect"
+                                    com.physicaltracker.core.health.HealthRecordProvenance.LOCAL_REVO -> "logged gym"
+                                    com.physicaltracker.core.health.HealthRecordProvenance.UNAVAILABLE -> "no records"
+                                }
                                 RevoMetricBlock(
-                                    label = "Active time",
-                                    value = "${summary.loggedWorkoutMinutes} min",
-                                    detail = "logged gym",
-                                    modifier = Modifier.weight(1f)
+                                    label = "Active time ⓘ",
+                                    value = activeValue,
+                                    detail = activeDetail,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clickable(role = Role.Button) { showActiveTimeInfo = true }
                                 )
                                 RevoMetricBlock(
                                     label = "Act. cal (est.)",
@@ -615,6 +630,43 @@ fun TodayScreen(
             unitLabel = state.settings.weightUnit.label,
             today = today,
             onDismiss = { showStreakSheet = false }
+        )
+    }
+
+    if (showActiveTimeInfo) {
+        val activeRec = state.activeTimeDaysByDate[selectedDate.toString()]
+        AlertDialog(
+            onDismissRequest = { showActiveTimeInfo = false },
+            containerColor = c.surfaceRaised,
+            title = { Text("How Active Time is calculated", color = c.label) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "REVO reconciles recorded activity duration from local REVO workouts and Health Connect exercise sessions (walking, running, cycling, sports, gym, swimming, etc.).",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = c.labelSecondary
+                    )
+                    Text(
+                        "• Overlapping sessions across apps are merged by timestamp so duplicate workouts are not double-counted.\n" +
+                            "• When Health Connect provides ExerciseSessionRecord.EXERCISE_DURATION_TOTAL, recorded pauses are excluded.\n" +
+                            "• Active Time is never fabricated from step counts. Shows — when no timed records exist for a day.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = c.labelMuted
+                    )
+                    if (activeRec != null) {
+                        Text(
+                            "This day: local ${activeRec.localMinutes}m · Health Connect ${activeRec.importedMinutes}m · deduplicated ${activeRec.overlapDeduplicatedMinutes}m overlap.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = c.accentText
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showActiveTimeInfo = false }) {
+                    Text("Got it", color = c.accentText)
+                }
+            }
         )
     }
 }

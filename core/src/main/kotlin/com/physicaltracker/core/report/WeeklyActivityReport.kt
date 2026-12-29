@@ -4,6 +4,7 @@ import com.physicaltracker.core.gym.OneRmFormula
 import com.physicaltracker.core.gym.PersonalRecordEvent
 import com.physicaltracker.core.gym.PersonalRecords
 import com.physicaltracker.core.gym.Workout
+import com.physicaltracker.core.health.ActiveTimeDayResult
 import com.physicaltracker.core.steps.StepDay
 import java.text.NumberFormat
 import java.time.DayOfWeek
@@ -43,6 +44,8 @@ data class WeeklyActivityReportData(
     val totalVolume: Double,
     val prevWeekVolume: Double,
     val loggedWorkoutMinutes: Int,
+    /** Reconciled active minutes across local workouts and Health Connect sessions; null if unavailable. */
+    val activeTimeMinutes: Int? = null,
     val untimedWorkoutCount: Int,
     val personalRecords: List<PersonalRecordEvent>,
     val insight: String
@@ -58,7 +61,8 @@ object WeeklyActivityReport {
         stepGoal: Int,
         sensorAvailable: Boolean = true,
         firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
-        oneRmFormula: OneRmFormula = OneRmFormula.EPLEY
+        oneRmFormula: OneRmFormula = OneRmFormula.EPLEY,
+        activeTimeByDate: Map<String, ActiveTimeDayResult> = emptyMap()
     ): WeeklyActivityReportData {
         val weekStart = weekContaining.with(TemporalAdjusters.previousOrSame(firstDayOfWeek))
         val weekEnd = weekStart.plusDays(6)
@@ -119,12 +123,21 @@ object WeeklyActivityReport {
 
         val totalVolume = weekWorkouts.sumOf { it.completedVolume() }
         val prevVolume = prevWorkouts.sumOf { it.completedVolume() }
-        var loggedMinutes = 0
+        var localMinutes = 0
         var untimedCount = 0
         weekWorkouts.forEach { w ->
             val mins = PersonalRecords.workoutDurationMinutes(w)
-            if (mins != null) loggedMinutes += mins else untimedCount++
+            if (mins != null) localMinutes += mins else untimedCount++
         }
+        val reconciledDayMinutes = (0L..6L).mapNotNull { offset ->
+            activeTimeByDate[weekStart.plusDays(offset).toString()]?.minutes
+        }
+        val effectiveActiveNullable: Int? = when {
+            reconciledDayMinutes.isNotEmpty() -> reconciledDayMinutes.sum()
+            weekWorkouts.any { PersonalRecords.workoutDurationMinutes(it) != null } -> localMinutes
+            else -> null
+        }
+        val loggedMinutes = effectiveActiveNullable ?: 0
 
         val prs = PersonalRecords.brokenPrsInRange(workouts, weekStart, weekEnd, oneRmFormula)
         val hasAnyStepData = recordedStepDays > 0
@@ -159,6 +172,7 @@ object WeeklyActivityReport {
             totalVolume = totalVolume,
             prevWeekVolume = prevVolume,
             loggedWorkoutMinutes = loggedMinutes,
+            activeTimeMinutes = effectiveActiveNullable,
             untimedWorkoutCount = untimedCount,
             personalRecords = prs,
             insight = insight

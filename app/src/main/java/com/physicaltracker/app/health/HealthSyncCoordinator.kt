@@ -5,6 +5,7 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.changes.DeletionChange
 import androidx.health.connect.client.changes.UpsertionChange
 import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
@@ -18,6 +19,7 @@ import com.physicaltracker.app.data.HcStepIntervalEntity
 import com.physicaltracker.app.data.HcSyncCheckpointEntity
 import com.physicaltracker.app.data.ImportedWorkoutEntity
 import com.physicaltracker.app.data.PreferencesRepository
+import com.physicaltracker.core.health.ActiveTimeReconciler
 import com.physicaltracker.core.health.HealthDataCategory
 import com.physicaltracker.core.health.HealthImportProgress
 import com.physicaltracker.core.health.HealthSyncPolicy
@@ -53,6 +55,7 @@ object HealthSyncCoordinator {
     private const val PAGE_SIZE = 500
     private const val CHUNK_DAYS = 30
     private const val AGG_STEPS_KEY = "AGG_STEPS_DAILY"
+    private const val AGG_ACTIVE_TIME_KEY = ActiveTimeReconciler.AGG_ACTIVE_TIME_RECORD_TYPE
 
     private val syncMutex = Mutex()
     private val _progress = MutableStateFlow(HealthImportProgress())
@@ -171,6 +174,19 @@ object HealthSyncCoordinator {
                             if (latestDate == null || d > latestDate) latestDate = d
                         }
                         totalImported += aggCount
+                    }.onFailure { hadPartialFailure = true }
+                }
+
+                // Authoritative pause-aware daily Active Time aggregate from ExerciseSessionRecord.EXERCISE_DURATION_TOTAL
+                if (enabledCats.contains(HealthDataCategory.WORKOUTS) &&
+                    granted.contains(HealthPermission.getReadPermission(ExerciseSessionRecord::class))
+                ) {
+                    runCatching {
+                        val durCount = syncAggregatedActiveTimeRange(client, healthDao, chunk.startMs, chunk.endMs, now) { d ->
+                            if (earliestDate == null || d < earliestDate) earliestDate = d
+                            if (latestDate == null || d > latestDate) latestDate = d
+                        }
+                        totalImported += durCount
                     }.onFailure { hadPartialFailure = true }
                 }
             }
@@ -384,6 +400,17 @@ object HealthSyncCoordinator {
                 }.onFailure { hadError = true }
             }
 
+            // Refresh authoritative pause-aware Active Time (EXERCISE_DURATION_TOTAL).
+            // Widen to 30 days whenever workouts were deleted/updated so removed sessions clear stale totals.
+            if (enabledCats.contains(HealthDataCategory.WORKOUTS) &&
+                granted.contains(HealthPermission.getReadPermission(ExerciseSessionRecord::class))
+            ) {
+                val windowDays = if (deleted > 0) 30L else 7L
+                runCatching {
+                    syncAggregatedActiveTimeRange(client, healthDao, now - windowDays * 86_400_000L, now, now) {}
+                }.onFailure { hadError = true }
+            }
+
             val finalStatus = if (hadError) HealthSyncStatus.PARTIAL else HealthSyncStatus.COMPLETED
             prefs.setHcSyncMetadata(
                 lastSyncMs = now,
@@ -507,6 +534,74 @@ object HealthSyncCoordinator {
                     lastSyncedMs = syncMs,
                     earliestImportedDate = entities.minOf { it.date },
                     latestImportedDate = entities.maxOf { it.date },
+                    lastStatus = HealthSyncStatus.COMPLETED.name,
+                    lastError = null
+                )
+            )
+        }
+        return entities.size
+    }
+
+    private suspend fun syncAggregatedActiveTimeRange(
+        client: HealthConnectClient,
+        healthDao: com.physicaltracker.app.data.HealthDao,
+        startMs: Long,
+        endMs: Long,
+        syncMs: Long,
+        onDateSeen: (LocalDate) -> Unit
+    ): Int {
+        val zone = ZoneId.systemDefault()
+        val startDate = LocalDateTime.ofInstant(Instant.ofEpochMilli(startMs), zone).toLocalDate()
+        val startLdt = startDate.atStartOfDay()
+        val endLdt = LocalDateTime.ofInstant(Instant.ofEpochMilli(endMs), zone)
+        if (!endLdt.isAfter(startLdt)) return 0
+        val endDate = endLdt.toLocalDate()
+
+        val results = client.aggregateGroupByPeriod(
+            AggregateGroupByPeriodRequest(
+                metrics = setOf(ExerciseSessionRecord.EXERCISE_DURATION_TOTAL),
+                timeRangeFilter = TimeRangeFilter.between(startLdt, endLdt),
+                timeRangeSlicer = Period.ofDays(1)
+            )
+        )
+
+        val entities = results.mapNotNull { bucket ->
+            val date = bucket.startTime.toLocalDate()
+            val duration = bucket.result[ExerciseSessionRecord.EXERCISE_DURATION_TOTAL] ?: return@mapNotNull null
+            val minutes = duration.toMinutes().coerceAtLeast(0L)
+            val origins = bucket.result.dataOrigins.joinToString(",") { it.packageName }.ifBlank { "Health Connect" }
+            val dayStart = date.atStartOfDay(zone).toInstant().toEpochMilli()
+            val dayEnd = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+            onDateSeen(date)
+            ExternalHealthRecordEntity(
+                externalId = "${ActiveTimeReconciler.AGG_ACTIVE_TIME_ID_PREFIX}$date",
+                category = HealthDataCategory.WORKOUTS.name,
+                recordType = AGG_ACTIVE_TIME_KEY,
+                dataOrigin = origins,
+                startMs = dayStart,
+                endMs = dayEnd,
+                zoneOffsetSec = zone.rules.getOffset(Instant.ofEpochMilli(dayStart)).totalSeconds,
+                localDate = date.toString(),
+                valueDouble = minutes.toDouble(),
+                unit = "min",
+                title = "Active Time (Health Connect)",
+                metadataJson = "{\"metric\":\"EXERCISE_DURATION_TOTAL\"}",
+                lastModifiedMs = syncMs,
+                importedMs = syncMs
+            )
+        }
+
+        // Clear stale daily aggregate rows in this range before inserting fresh results so deletions take effect immediately.
+        healthDao.deleteRecordsByTypeInRange(AGG_ACTIVE_TIME_KEY, startDate.toString(), endDate.toString())
+        if (entities.isNotEmpty()) {
+            healthDao.upsertRecords(entities)
+            healthDao.upsertCheckpoint(
+                HcSyncCheckpointEntity(
+                    recordType = AGG_ACTIVE_TIME_KEY,
+                    changeToken = null,
+                    lastSyncedMs = syncMs,
+                    earliestImportedDate = entities.minOf { it.localDate },
+                    latestImportedDate = entities.maxOf { it.localDate },
                     lastStatus = HealthSyncStatus.COMPLETED.name,
                     lastError = null
                 )

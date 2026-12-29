@@ -25,6 +25,9 @@ interface HealthDao {
     @Query("DELETE FROM hc_records WHERE externalId = :externalId")
     suspend fun deleteRecordById(externalId: String)
 
+    @Query("DELETE FROM hc_records WHERE recordType = :recordType AND localDate BETWEEN :startDate AND :endDate")
+    suspend fun deleteRecordsByTypeInRange(recordType: String, startDate: String, endDate: String)
+
     @Query("DELETE FROM hc_records")
     suspend fun clearRecords()
 

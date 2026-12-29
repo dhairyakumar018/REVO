@@ -1,6 +1,8 @@
 package com.physicaltracker.core.steps
 
 import com.physicaltracker.core.gym.Workout
+import com.physicaltracker.core.health.ActiveTimeDayResult
+import com.physicaltracker.core.health.HealthRecordProvenance
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
@@ -10,7 +12,12 @@ data class DailyActivitySummary(
     val steps: Int,
     val stepGoal: Int,
     val stepsProgress: Float,
+    /** Reconciled active minutes (local workouts + Health Connect sessions, deduplicated); matches [activeTimeMinutes] ?: 0. */
     val loggedWorkoutMinutes: Int,
+    /** Null when no timed local workouts or Health Connect exercise records exist for this date. */
+    val activeTimeMinutes: Int? = null,
+    val activeTimeProvenance: HealthRecordProvenance = HealthRecordProvenance.UNAVAILABLE,
+    val activeTimeOrigins: Set<String> = emptySet(),
     val activeMinutesGoal: Int,
     val activeTimeProgress: Float,
     val hasTimedWorkoutData: Boolean,
@@ -46,20 +53,30 @@ object DailyActivityCalculator {
         activityCaloriesGoal: Int,
         stepLengthCm: Float,
         weightKg: Float,
-        distanceUnit: DistanceUnit
+        distanceUnit: DistanceUnit,
+        reconciledActiveTime: ActiveTimeDayResult? = null
     ): DailyActivitySummary {
         val dateIso = date.toString()
         val steps = stepDays.firstOrNull { it.date == dateIso }?.steps?.coerceAtLeast(0) ?: 0
         val dayWorkouts = workouts.filter { it.date == dateIso }
 
-        val timedMinutes = dayWorkouts.sumOf { w ->
+        val localTimedMinutes = dayWorkouts.sumOf { w ->
             if (w.startMs > 0L && w.endMs > w.startMs) {
                 ((w.endMs - w.startMs) / 60_000L).toInt().coerceAtLeast(0)
             } else {
                 0
             }
         }
-        val hasTimed = dayWorkouts.any { it.startMs > 0L && it.endMs > it.startMs }
+        val localHasTimed = dayWorkouts.any { it.startMs > 0L && it.endMs > it.startMs }
+        val effectiveActiveNullable: Int? = reconciledActiveTime?.minutes
+            ?: if (localHasTimed) localTimedMinutes else null
+        val effectiveActive = effectiveActiveNullable ?: 0
+        val hasTimed = effectiveActiveNullable != null
+        val provenance = reconciledActiveTime?.provenance
+            ?: if (localHasTimed) HealthRecordProvenance.LOCAL_REVO else HealthRecordProvenance.UNAVAILABLE
+        val origins = reconciledActiveTime?.dataOrigins
+            ?: if (localHasTimed) setOf("REVO") else emptySet()
+
         val estCalories = StepMetrics.calories(steps, weightKg)
         val estDistance = StepMetrics.distance(steps, stepLengthCm, distanceUnit)
 
@@ -68,9 +85,12 @@ object DailyActivityCalculator {
             steps = steps,
             stepGoal = stepGoal.coerceAtLeast(0),
             stepsProgress = ratio(steps, stepGoal),
-            loggedWorkoutMinutes = timedMinutes,
+            loggedWorkoutMinutes = effectiveActive,
+            activeTimeMinutes = effectiveActiveNullable,
+            activeTimeProvenance = provenance,
+            activeTimeOrigins = origins,
             activeMinutesGoal = activeMinutesGoal.coerceAtLeast(0),
-            activeTimeProgress = ratio(timedMinutes, activeMinutesGoal),
+            activeTimeProgress = ratio(effectiveActive, activeMinutesGoal),
             hasTimedWorkoutData = hasTimed,
             workoutCount = dayWorkouts.size,
             estimatedActivityCalories = estCalories,

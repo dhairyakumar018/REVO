@@ -138,6 +138,7 @@ fun StatsScreen(
         today,
         effectiveStepDays,
         state.workouts,
+        state.activeTimeDaysByDate,
         state.settings.dailyStepGoal,
         state.sensorAvailability,
         state.settings.oneRmFormula
@@ -150,7 +151,8 @@ fun StatsScreen(
             stepGoal = state.settings.dailyStepGoal,
             sensorAvailable = state.sensorAvailability == SensorAvailability.AVAILABLE,
             firstDayOfWeek = DayOfWeek.MONDAY,
-            oneRmFormula = state.settings.oneRmFormula
+            oneRmFormula = state.settings.oneRmFormula,
+            activeTimeByDate = state.activeTimeDaysByDate
         )
     }
 
@@ -353,9 +355,9 @@ fun StatsScreen(
                             CompactStatCell(
                                 label = "Workouts",
                                 value = "${weeklyReport.workoutCount}",
-                                note = if (weeklyReport.loggedWorkoutMinutes > 0) "${weeklyReport.loggedWorkoutMinutes}m logged"
+                                note = if (weeklyReport.activeTimeMinutes != null) "${weeklyReport.activeTimeMinutes}m active"
                                 else if (weeklyReport.untimedWorkoutCount > 0) "${weeklyReport.untimedWorkoutCount} untimed"
-                                else "none",
+                                else "no timed data",
                                 modifier = Modifier.weight(1f)
                             )
                             CompactStatCell(

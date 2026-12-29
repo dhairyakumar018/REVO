@@ -21,6 +21,9 @@ import com.physicaltracker.app.health.HealthSyncCoordinator
 import com.physicaltracker.app.service.AutoBackupFrequency
 import com.physicaltracker.app.service.AutoBackupManager
 import com.physicaltracker.app.service.StepSyncManager
+import com.physicaltracker.core.health.ActiveTimeDayResult
+import com.physicaltracker.core.health.ActiveTimeReconciler
+import com.physicaltracker.core.health.ActivityInterval
 import com.physicaltracker.core.health.ExternalHealthRecord
 import com.physicaltracker.core.health.ExternalStepDaySummary
 import com.physicaltracker.core.health.HealthConnectConnectionState
@@ -102,6 +105,7 @@ data class TrackerUiState(
     val bodyweight: List<BodyweightEntry> = emptyList(),
     val stepDays: List<StepDay> = emptyList(),
     val reconciledDaysByDate: Map<String, ReconciledDayResult> = emptyMap(),
+    val activeTimeDaysByDate: Map<String, ActiveTimeDayResult> = emptyMap(),
     val todaySlots: IntArray = IntArray(24),
     val allSlotsByDate: Map<String, IntArray> = emptyMap(),
     val exerciseMediaUris: Map<String, String> = emptyMap(),
@@ -239,6 +243,25 @@ class TrackerViewModel(application: Application) : AndroidViewModel(application)
         val reconciledByDate = reconciledList.associateBy { it.date }
         val effectiveSteps = reconciledList.mapNotNull { r -> r.finalSteps?.let { StepDay(r.date, it) } }
 
+        val importedActivityIntervals = hc.importedWorkouts.map { w ->
+            ActivityInterval(
+                sourceId = w.externalId,
+                startMs = w.startMs,
+                endMs = w.endMs,
+                isLocal = false,
+                origin = w.dataOrigin,
+                label = w.exerciseTypeLabel
+            )
+        }
+        val aggActiveMinutesByDate = hc.healthRecords
+            .filter { it.recordType == ActiveTimeReconciler.AGG_ACTIVE_TIME_RECORD_TYPE && it.valueDouble != null }
+            .associate { it.localDate to (it.valueDouble?.toInt()?.coerceAtLeast(0) ?: 0) }
+        val activeTimeByDate = ActiveTimeReconciler.reconcileAllDays(
+            localWorkouts = g2.first,
+            importedSessions = importedActivityIntervals,
+            aggregatedHcMinutesByDate = aggActiveMinutesByDate
+        )
+
         val todaySteps = reconciledByDate[todayIso]?.finalSteps
             ?: g1.first.todayStepsCache.takeIf { g1.first.currentDate == todayIso }
             ?: 0
@@ -258,6 +281,7 @@ class TrackerViewModel(application: Application) : AndroidViewModel(application)
             bodyweight = g2.second,
             stepDays = effectiveSteps,
             reconciledDaysByDate = reconciledByDate,
+            activeTimeDaysByDate = activeTimeByDate,
             todaySlots = todaySlots,
             allSlotsByDate = g2.fourth,
             exerciseMediaUris = mediaMap,
