@@ -36,8 +36,8 @@ enum class AutoBackupFrequency(val key: String, val label: String, val intervalH
 }
 
 object AutoBackupManager {
-    private const val WORK_NAME = "kintempo_auto_backup"
-    private const val FILE_PREFIX = "kintempo-auto-"
+    private const val WORK_NAME = "revo_auto_backup"
+    private const val FILE_PREFIX = "revo-auto-"
 
     fun reschedule(context: Context, frequency: AutoBackupFrequency) {
         val wm = WorkManager.getInstance(context.applicationContext)

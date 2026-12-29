@@ -111,7 +111,7 @@ fun AppLaunchSplash(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Move & lift · offline-first",
+                    text = "Become your next self.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = c.labelMuted,
                     modifier = Modifier

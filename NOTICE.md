@@ -1,6 +1,6 @@
 # Third-Party Notices & Attribution
 
-**Kintempo** (formerly Physical Tracker) is an original, clean-room native Android application licensed under the
+**REVO** (formerly Physical Tracker) is an original, clean-room native Android application licensed under the
 **GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`)**. See [LICENSE](LICENSE).
 
 ## Reference Projects (Architectural & Behavioral Reference Only)

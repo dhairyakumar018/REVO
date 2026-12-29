@@ -2,7 +2,7 @@
 
 ## Local-Only Design
 
-**Kintempo** (`foss` flavor) has:
+**REVO** (`foss` flavor) has:
 - No backend servers, accounts, or cloud sync
 - No `INTERNET` or `ACCESS_NETWORK_STATE` permission
 - No analytics, crash-reporting SDKs, or Google Play Services
@@ -23,4 +23,4 @@ If you discover a security or privacy issue (for example, an unintended permissi
 2. Report it privately using **GitHub Security Advisories** ("Report a vulnerability" under the repository's **Security** tab).
 3. Include affected version, steps to reproduce, and potential impact.
 
-Thank you for helping keep Kintempo safe and local-first.
+Thank you for helping keep REVO safe and local-first.

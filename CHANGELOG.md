@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to **Kintempo** (formerly Physical Tracker / FORMA) are documented here following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+All notable changes to **REVO** (formerly Physical Tracker / FORMA / Kintempo) are documented here following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [0.1.0-alpha.1] - 2026-12-30
 

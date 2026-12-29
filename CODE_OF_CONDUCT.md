@@ -1,6 +1,6 @@
 # Code of Conduct
 
-We are committed to keeping **Kintempo** a welcoming, respectful, and harassment-free community for everyone regardless of background, identity, or experience level.
+We are committed to keeping **REVO** a welcoming, respectful, and harassment-free community for everyone regardless of background, identity, or experience level.
 
 ## Expected Behavior
 

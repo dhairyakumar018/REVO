@@ -125,7 +125,7 @@ fun BackupScreen(
                     BackupActionRow(
                         icon = Icons.Rounded.History,
                         title = "Import",
-                        subtitle = "Restore from a Kintempo backup .json or step .csv file (safe preview before replacing).",
+                        subtitle = "Restore from a REVO backup .json or step .csv file (safe preview before replacing).",
                         onClick = onImportFile
                     )
                 }
@@ -224,7 +224,7 @@ fun BackupScreen(
 
             item {
                 Text(
-                    "All backups stay on your device or chosen folder. Kintempo never uploads data to any cloud server.",
+                    "All backups stay on your device or chosen folder. REVO never uploads data to any cloud server.",
                     style = MaterialTheme.typography.labelSmall,
                     color = c.labelMuted,
                     modifier = Modifier.padding(horizontal = 4.dp)
