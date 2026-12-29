@@ -290,6 +290,7 @@ private fun PhysicalTrackerRoot(
                         onBack = { detailExercise = null },
                         onToggleFavourite = { vm.toggleFavouriteExercise(ex.id) },
                         onAttachMedia = { uri -> vm.attachExerciseMedia(ex.id, uri) },
+                        onSavePersonalNote = { note -> vm.saveExercisePersonalNote(ex.id, note) },
                         onAddToWorkout = {
                             vm.addExerciseToActive(ex)
                             detailExercise = null
@@ -329,7 +330,12 @@ private fun PhysicalTrackerRoot(
                 }
 
                 showMediaPacks -> {
-                    MediaPacksScreen(state = state, onBack = { showMediaPacks = false })
+                    MediaPacksScreen(
+                        state = state,
+                        onSelectQuality = vm::setMediaQualityKey,
+                        onClearLocalMedia = vm::clearAllExerciseLocalMedia,
+                        onBack = { showMediaPacks = false }
+                    )
                 }
 
                 showDiagnostics -> {

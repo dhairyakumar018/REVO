@@ -6,7 +6,15 @@ import androidx.room.PrimaryKey
 
 // === GYM DOMAIN TABLES (strictly segregated from step_* tables) ===
 
-@Entity(tableName = "gym_exercises")
+@Entity(
+    tableName = "gym_exercises",
+    indices = [
+        Index(value = ["bodyPart"]),
+        Index(value = ["equipment"]),
+        Index(value = ["category"]),
+        Index(value = ["name"])
+    ]
+)
 data class GymExerciseEntity(
     @PrimaryKey val id: String,
     val name: String,
@@ -19,7 +27,21 @@ data class GymExerciseEntity(
     val description: String,
     val cuesJson: String,
     val isCustom: Boolean,
-    val localMediaUri: String? = null
+    val localMediaUri: String? = null,
+    val category: String = "strength",
+    val upstreamId: String? = null,
+    val sourceLicense: String = "AGPL-3.0-or-later",
+    val textSource: String = "revo",
+    val trackType: String = "REPS",
+    val personalNote: String = ""
+)
+
+@Entity(tableName = "exercise_collections")
+data class ExerciseCollectionEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val exerciseIdsJson: String,
+    val createdMs: Long
 )
 
 @Entity(tableName = "gym_routines")

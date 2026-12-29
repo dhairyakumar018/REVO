@@ -17,11 +17,30 @@ interface GymDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertExercises(items: List<GymExerciseEntity>)
 
+    /** Inserts catalogue rows without overwriting existing user media URIs, personal notes, or custom edits. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertExercisesIgnore(items: List<GymExerciseEntity>)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertExercise(item: GymExerciseEntity)
 
     @Query("UPDATE gym_exercises SET localMediaUri = :uri WHERE id = :id")
     suspend fun updateExerciseMedia(id: String, uri: String?)
+
+    @Query("UPDATE gym_exercises SET personalNote = :note WHERE id = :id")
+    suspend fun updateExercisePersonalNote(id: String, note: String)
+
+    @Query("UPDATE gym_exercises SET localMediaUri = NULL")
+    suspend fun clearAllExerciseLocalMedia()
+
+    @Query("SELECT * FROM exercise_collections ORDER BY name ASC")
+    fun observeCollections(): Flow<List<ExerciseCollectionEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertCollection(item: ExerciseCollectionEntity)
+
+    @Query("DELETE FROM exercise_collections WHERE id = :id")
+    suspend fun deleteCollection(id: String)
 
     @Query("DELETE FROM gym_workouts WHERE id IN ('syn-w1','syn-w2','syn-w3') OR note = 'Synthetic sample session'")
     suspend fun deleteLegacySyntheticWorkouts()

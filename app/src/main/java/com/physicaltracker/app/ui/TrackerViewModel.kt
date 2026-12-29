@@ -771,7 +771,18 @@ class TrackerViewModel(application: Application) : AndroidViewModel(application)
     fun completeOnboarding() = viewModelScope.launch { prefs.setOnboardingCompleted(true) }
     fun setEquipmentProfileId(id: String) = viewModelScope.launch { prefs.setEquipmentProfileId(id) }
     fun setShowHealthSnapshotOnHome(show: Boolean) = viewModelScope.launch { prefs.setShowHealthSnapshotOnHome(show) }
+    fun setMediaQualityKey(key: String) = viewModelScope.launch { prefs.setMediaQualityKey(key) }
     fun recordRecentExercise(exerciseId: String) = viewModelScope.launch { prefs.recordRecentExercise(exerciseId) }
+
+    fun saveExercisePersonalNote(exerciseId: String, note: String) = viewModelScope.launch(Dispatchers.IO) {
+        gymDao.updateExercisePersonalNote(exerciseId, note.trim())
+        _statusBanner.value = "Saved exercise note"
+    }
+
+    fun clearAllExerciseLocalMedia() = viewModelScope.launch(Dispatchers.IO) {
+        gymDao.clearAllExerciseLocalMedia()
+        _statusBanner.value = "Cleared local media attachments (metadata & history kept)"
+    }
 
     fun saveHomeLayout(items: List<HomeCardConfig>) = viewModelScope.launch {
         prefs.setHomeLayoutJson(HomeLayoutCodec.encode(items))

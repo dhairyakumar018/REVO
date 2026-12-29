@@ -19,7 +19,7 @@ class PhysicalTrackerApp : Application() {
         super.onCreate()
         StepSyncManager.schedulePeriodicSync(this)
         appScope.launch {
-            SyntheticSeeder.seedIfEmpty(database, preferences)
+            SyntheticSeeder.seedFullCatalogueIfNeeded(this@PhysicalTrackerApp, database, preferences)
         }
     }
 }

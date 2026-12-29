@@ -69,7 +69,13 @@ data class Exercise(
     val assisted: Boolean = false,
     val description: String = "",
     val cues: List<String> = emptyList(),
-    val isCustom: Boolean = false
+    val isCustom: Boolean = false,
+    val category: String = "strength",
+    val upstreamId: String? = null,
+    val sourceLicense: String = "AGPL-3.0-or-later",
+    val textSource: String = "revo",
+    val trackType: String = "REPS",
+    val personalNote: String = ""
 )
 
 @Serializable

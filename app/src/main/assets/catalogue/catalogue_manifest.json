@@ -1,0 +1,36 @@
+{
+  "catalogueVersion": "1.4.7-revo.1",
+  "upstreamRepo": "https://github.com/DuarteSantos8/openGym",
+  "upstreamCommit": "1160bc003c7f568482331a089dcba18e6a472036",
+  "totalUpstreamFiles": 6554,
+  "importedCanonicalExercises": 5632,
+  "skippedVariantPointers": 922,
+  "withInstructions": 5632,
+  "licenseBreakdown": {
+    "exercisedb": 1322,
+    "opengym": 4310
+  },
+  "categoryBreakdown": {
+    "calisthenics": 1011,
+    "cardio": 146,
+    "combat": 36,
+    "isometric": 183,
+    "mobility": 372,
+    "olympic": 74,
+    "pilates": 62,
+    "plyometrics": 240,
+    "rehab": 38,
+    "strength": 2895,
+    "stretching": 466,
+    "yoga": 109
+  },
+  "modeBreakdown": {
+    "REPS": 4862,
+    "CARDIO": 199,
+    "TIME": 571
+  },
+  "excludedProprietaryMediaFiles": 13108,
+  "mediaExclusionReason": "openGym catalogue/media/ is proprietary Gym visual artwork excluded from AGPL-3.0.",
+  "sha256": "ae29589251643c831912effd74adbe31ef27ed65a10d6c6aae9f86b465f107fe",
+  "bytes": 3818235
+}

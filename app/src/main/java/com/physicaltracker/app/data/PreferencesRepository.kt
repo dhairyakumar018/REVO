@@ -44,6 +44,8 @@ data class AppSettings(
     val equipmentProfileId: String = "full-gym",
     val recentExerciseIds: Set<String> = emptySet(),
     val showHealthSnapshotOnHome: Boolean = true,
+    val catalogueVersion: String = "",
+    val mediaQualityKey: String = "plus_240",
     val activeWorkoutDraftJson: String = "",
     val favouriteExerciseIds: Set<String> = emptySet(),
     val homeLayoutJson: String = "",
@@ -95,6 +97,8 @@ class PreferencesRepository(private val context: Context) {
         val EQUIPMENT_PROFILE_ID = stringPreferencesKey("equipment_profile_id")
         val RECENT_EXERCISES = stringSetPreferencesKey("recent_exercises")
         val SHOW_HEALTH_SNAPSHOT = booleanPreferencesKey("show_health_snapshot")
+        val CATALOGUE_VERSION = stringPreferencesKey("catalogue_version")
+        val MEDIA_QUALITY_KEY = stringPreferencesKey("media_quality_key")
         val ACTIVE_WORKOUT_DRAFT_JSON = stringPreferencesKey("active_workout_draft_json")
         val FAVOURITE_EXERCISES = stringSetPreferencesKey("favourite_exercises")
         val HOME_LAYOUT_JSON = stringPreferencesKey("home_layout_json")
@@ -146,6 +150,8 @@ class PreferencesRepository(private val context: Context) {
             equipmentProfileId = p[Keys.EQUIPMENT_PROFILE_ID] ?: "full-gym",
             recentExerciseIds = p[Keys.RECENT_EXERCISES] ?: emptySet(),
             showHealthSnapshotOnHome = p[Keys.SHOW_HEALTH_SNAPSHOT] ?: true,
+            catalogueVersion = p[Keys.CATALOGUE_VERSION] ?: "",
+            mediaQualityKey = p[Keys.MEDIA_QUALITY_KEY] ?: "plus_240",
             activeWorkoutDraftJson = p[Keys.ACTIVE_WORKOUT_DRAFT_JSON] ?: "",
             favouriteExerciseIds = p[Keys.FAVOURITE_EXERCISES] ?: emptySet(),
             homeLayoutJson = p[Keys.HOME_LAYOUT_JSON] ?: "",
@@ -198,6 +204,8 @@ class PreferencesRepository(private val context: Context) {
     suspend fun setOnboardingCompleted(done: Boolean) = context.settingsStore.edit { it[Keys.ONBOARDING_COMPLETED] = done }
     suspend fun setEquipmentProfileId(id: String) = context.settingsStore.edit { it[Keys.EQUIPMENT_PROFILE_ID] = id }
     suspend fun setShowHealthSnapshotOnHome(show: Boolean) = context.settingsStore.edit { it[Keys.SHOW_HEALTH_SNAPSHOT] = show }
+    suspend fun setCatalogueVersion(version: String) = context.settingsStore.edit { it[Keys.CATALOGUE_VERSION] = version }
+    suspend fun setMediaQualityKey(key: String) = context.settingsStore.edit { it[Keys.MEDIA_QUALITY_KEY] = key }
     suspend fun recordRecentExercise(exerciseId: String) = context.settingsStore.edit { prefs ->
         val updated = (listOf(exerciseId) + (prefs[Keys.RECENT_EXERCISES] ?: emptySet()).filterNot { it == exerciseId }).take(12).toSet()
         prefs[Keys.RECENT_EXERCISES] = updated

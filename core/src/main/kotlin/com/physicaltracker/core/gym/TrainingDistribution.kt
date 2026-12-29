@@ -127,6 +127,20 @@ enum class MuscleRegion(
         isBack = true,
         description = "Gastrocnemius and soleus driving ankle plantarflexion.",
         atlasKeys = listOf("calves")
+    ),
+    HIP_ABDUCTORS(
+        label = "Hip Abductors",
+        isFront = false,
+        isBack = true,
+        description = "Outer hip musculature stabilizing the pelvis and abducting the thigh.",
+        atlasKeys = listOf("gluteal")
+    ),
+    HIP_ADDUCTORS(
+        label = "Hip Adductors",
+        isFront = true,
+        isBack = true,
+        description = "Inner thigh musculature drawing the legs toward midline.",
+        atlasKeys = listOf("adductors")
     );
 
     companion object {
@@ -141,17 +155,20 @@ enum class MuscleRegion(
                 n.contains("bicep") || n.contains("brachialis") -> listOf(BICEPS)
                 n.contains("tricep") -> listOf(TRICEPS)
                 n.contains("forearm") || n.contains("grip") -> listOf(FOREARMS)
-                n.contains("trap") -> listOf(TRAPS)
+                n.contains("trap") || n.contains("levator scapulae") -> listOf(TRAPS)
                 n.contains("lat") -> listOf(LATS)
                 n.contains("upper back") || n.contains("rhomboid") -> listOf(UPPER_BACK)
-                n.contains("lower back") || n.contains("erector") -> listOf(LOWER_BACK)
+                n.contains("lower back") || n.contains("erector") || n == "spine" -> listOf(LOWER_BACK)
                 n == "back" -> listOf(LATS, UPPER_BACK)
-                n.contains("oblique") -> listOf(OBLIQUES)
-                n.contains("ab") || n.contains("core") -> listOf(ABS)
+                n.contains("oblique") || n.contains("serratus") -> listOf(OBLIQUES)
+                n.contains("ab") && !n.contains("abductor") -> listOf(ABS)
+                n.contains("core") || n.contains("hip flexor") -> listOf(ABS)
+                n.contains("abductor") -> listOf(HIP_ABDUCTORS)
+                n.contains("adductor") -> listOf(HIP_ADDUCTORS)
                 n.contains("glute") -> listOf(GLUTES)
-                n.contains("quad") || n.contains("adductor") -> listOf(QUADS)
+                n.contains("quad") -> listOf(QUADS)
                 n.contains("hamstring") -> listOf(HAMSTRINGS)
-                n.contains("calv") || n.contains("calf") -> listOf(CALVES)
+                n.contains("calv") || n.contains("calf") || n.contains("shin") || n.contains("tibialis") -> listOf(CALVES)
                 n == "legs" -> listOf(QUADS, HAMSTRINGS, GLUTES)
                 else -> emptyList()
             }
