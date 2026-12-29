@@ -7,7 +7,7 @@
     <img src="https://img.shields.io/badge/platform-Android%208.0%2B%20(API%2026--35)-A3E635?style=flat-square&labelColor=0B0D11" alt="Android 8.0+" />
     <img src="https://img.shields.io/badge/stack-Kotlin%20%2B%20Jetpack%20Compose-38BDF8?style=flat-square&labelColor=0B0D11" alt="Kotlin and Jetpack Compose" />
     <img src="https://img.shields.io/badge/network-Offline--Only%20(FOSS)-2EE67D?style=flat-square&labelColor=0B0D11" alt="Offline-Only FOSS" />
-    <img src="https://img.shields.io/badge/tests-62%20passing-2EE67D?style=flat-square&labelColor=0B0D11" alt="62 passing unit tests" />
+    <img src="https://img.shields.io/badge/tests-65%20passing-2EE67D?style=flat-square&labelColor=0B0D11" alt="65 passing unit tests" />
     <img src="https://img.shields.io/badge/license-AGPL--3.0--or--later-FF4D8D?style=flat-square&labelColor=0B0D11" alt="AGPL-3.0-or-later" />
   </p>
 
@@ -33,7 +33,8 @@
   - Periodic background sync runs via `WorkManager` (15-min platform minimum) using the hardware cumulative counter and reboot-safe delta tracking (`elapsedRealtime()` + counter-decrease detection).
 - **Clean Fresh Start** — Ships with **0 workouts, 0 bodyweight logs, 0 steps, 0 streaks, and an empty Plan** — only the original 24-exercise catalogue is preloaded so you start with your own real data.
 - **Custom Routine Builder & Gym-Floor Controls** — Create, edit, and delete custom routines (per-exercise sets, reps/seconds, starting weight, progression policy), optional `PPL`/`Upper-Lower` starter templates on demand, keep-screen-awake during active workouts, remove exercises mid-session, live PR indicator above prior bests, 7-formula + weighted-ensemble 1RM estimation, quarter-unit integer plate solver, bodyweight interpolation & 21-day OLS weekly rate, and weekly streaks with freezes.
-- **Muscle Recovery (est.) & 16-Week Consistency Heatmap** — Exponential half-life recovery estimates from real logged working sets (24h core/small, 30h upper, 48h lower) plus a GitHub-style 16-week workout consistency grid in `Stats → Overview`.
+- **Customize · Home & Streak Calendar Sheet** — Reorder Home cards or set each to **Show / Collapsed / Hide**; tap the **Gym streak** card to open a monthly streak calendar with freeze snowflake indicators and flame markers on active weeks.
+- **Achievements, Time-of-Day Donut & Local Auto-Backup** — Dedicated **Achievements** screen (records + 20 step milestones from `10k` to `20M`), `Week / Month / Year` step reports with **Best day / Goal reached / Longest goal run**, `Hourly / Daily` toggle reading real historical per-day slots with floating tooltip pills, **Time of day** donut (`Morning / Afternoon / Evening / Night`), and a dedicated **Backup** screen with scheduled local SAF folder auto-backup (`Off / Daily / Weekly`, keep `All / 1–5`), two-step restore preview, and safe **Reset step history**.
 - **Exercise Favourites & Equipment Filters** — Filter the exercise catalogue by body part, equipment, or locally saved favourites (`★ Saved`), plus original 2-phase animated geometric form diagrams and optional **user-supplied local photo/video attachment** via Android's Storage Access Framework (`ACTION_OPEN_DOCUMENT`).
 - **Strictly Separated Local Data & Safe Backups** — Separate Room table groups (`gym_*` vs. `step_*`), custom daily step goal (`0–100,000` steps), full JSON backup/restore with **two-step preview & overwrite confirmation dialog** (no automatic cloud upload), and RFC 4180 formula-safe CSV exports for **workouts, bodyweight, and steps**.
 - **FOSS Offline-by-Design** — Default `foss` flavor includes **no `INTERNET` permission**, **no `ACCESS_NETWORK_STATE`**, **no `POST_NOTIFICATIONS`**, **no `FOREGROUND_SERVICE_HEALTH`**, and zero Google Play Services.
@@ -106,7 +107,7 @@ adb exec-out screencap -p > docs\screenshots\exercises.png
 adb install -r app\build\outputs\apk\foss\debug\app-foss-debug.apk
 ```
 
-### Verified Test Suite (`62` tests, `0` failures, `0` errors)
+### Verified Test Suite (`65` tests, `0` failures, `0` errors)
 
 | Test Suite | Tests | Status |
 |---|---:|---|
@@ -122,9 +123,11 @@ adb install -r app\build\outputs\apk\foss\debug\app-foss-debug.apk
 | `core: WeeklyActivityReportTest` | 3 | PASS |
 | `core: BodyweightAnalyticsTest` | 3 | PASS |
 | `core: DailyActivityCalculatorTest` | 3 | PASS |
+| `core: StepAchievementsTest` | 2 | PASS |
 | `core: WorkoutStreakTest` | 2 | PASS |
 | `core: BackupPreviewTest` | 2 | PASS |
 | `core: ActiveWorkoutDraftTest` | 1 | PASS |
+| `core: HomeLayoutCodecTest` | 1 | PASS |
 | `app: AppDomainIntegrationTest` | 3 | PASS |
 | `app: ThemeModeTest` | 1 | PASS |
 

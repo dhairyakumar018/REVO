@@ -106,8 +106,11 @@ fun StatsScreen(
     val c = TrackerTheme.colors
     var tab by remember(initialTab) { mutableStateOf(initialTab) }
     var periodKind by remember { mutableStateOf(ReportKind.WEEK) }
-    var selectedReportBarIdx by remember(periodKind) { mutableStateOf(-1) }
+    var periodAnchor by remember { mutableStateOf(LocalDate.now()) }
+    var selectedReportBarIdx by remember(periodKind, periodAnchor) { mutableStateOf(-1) }
+    var breakdownMode by remember { mutableStateOf(0) } // 0 = Hourly, 1 = Daily
     var selectedHourIdx by remember { mutableStateOf(-1) }
+    var inspectedStepDate by remember { mutableStateOf(LocalDate.now()) }
     var weightInput by remember { mutableStateOf("") }
 
     val today = remember { LocalDate.now() }
@@ -159,9 +162,24 @@ fun StatsScreen(
     }
 
     val stepSeries = remember(effectiveStepDays) { DaySeries.fromDays(effectiveStepDays) }
-    val period = remember(periodKind, today) { ReportPeriod.containing(periodKind, today, DayOfWeek.MONDAY) }
+    val period = remember(periodKind, periodAnchor) { ReportPeriod.containing(periodKind, periodAnchor, DayOfWeek.MONDAY) }
     val report = remember(stepSeries, period, today, state.settings.dailyStepGoal) {
         StepReports.build(stepSeries, period, today, state.settings.dailyStepGoal, DayOfWeek.MONDAY)
+    }
+    val dayParts = remember(period, today, state.allSlotsByDate, stepSeries) {
+        StepReports.dayParts(
+            period = period,
+            today = today,
+            rowOf = { d ->
+                val slots = state.allSlotsByDate[d.toString()] ?: return@dayParts null
+                val morning = (5..11).sumOf { slots[it] }
+                val afternoon = (12..16).sumOf { slots[it] }
+                val evening = (17..20).sumOf { slots[it] }
+                val night = ((21..23) + (0..4)).sumOf { slots[it] }
+                intArrayOf(morning, afternoon, evening, night, morning + afternoon + evening + night)
+            },
+            totalOf = { d -> stepSeries.stepsOn(d) }
+        )
     }
     val sortedBw = remember(state.bodyweight) { state.bodyweight.sortedBy { it.date } }
     val rate = remember(sortedBw) { BodyweightAnalytics.weightRate(sortedBw, System.currentTimeMillis()) }
@@ -511,39 +529,134 @@ fun StatsScreen(
             }
 
             1 -> {
+                // Clean pill switcher: Week / Month / Year + period arrows
                 item {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(ReportKind.WEEK to "Week", ReportKind.MONTH to "Month").forEach { (kind, lbl) ->
-                            val selected = periodKind == kind
-                            Box(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(if (selected) c.accent else c.surface)
-                                    .clickable(role = Role.Button) { periodKind = kind }
-                                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    val canGoNext = period.end.isBefore(today)
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(CircleShape)
+                                .background(c.surface)
+                                .border(0.75.dp, c.hairline, CircleShape)
+                                .padding(4.dp)
+                        ) {
+                            listOf(ReportKind.WEEK to "Week", ReportKind.MONTH to "Month", ReportKind.YEAR to "Year").forEach { (kind, lbl) ->
+                                val selected = periodKind == kind
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(CircleShape)
+                                        .background(if (selected) c.label else Color.Transparent)
+                                        .clickable(role = Role.Tab) { periodKind = kind }
+                                        .padding(vertical = 8.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(lbl, style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp), color = if (selected) c.bg else c.labelSecondary)
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(CircleShape)
+                                .background(c.surface)
+                                .border(0.75.dp, c.hairline, CircleShape)
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            IconButton(
+                                onClick = { periodAnchor = period.previous().start },
+                                modifier = Modifier.size(34.dp)
                             ) {
-                                Text(lbl, style = MaterialTheme.typography.labelLarge, color = if (selected) c.onAccent else c.labelSecondary)
+                                Icon(Icons.Rounded.ChevronLeft, contentDescription = "Previous period", tint = c.label)
+                            }
+                            Text(
+                                text = when (periodKind) {
+                                    ReportKind.WEEK -> "${period.start.format(DateTimeFormatter.ofPattern("d MMM"))} – ${period.end.format(DateTimeFormatter.ofPattern("d MMM yyyy"))}"
+                                    ReportKind.MONTH -> period.start.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())).uppercase()
+                                    ReportKind.YEAR -> period.start.year.toString()
+                                    ReportKind.CUSTOM -> "${period.start} – ${period.end}"
+                                },
+                                style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 0.8.sp),
+                                color = c.label
+                            )
+                            IconButton(
+                                onClick = {
+                                    val next = period.end.plusDays(1)
+                                    periodAnchor = if (next.isAfter(today)) today else next
+                                },
+                                enabled = canGoNext,
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Icon(Icons.Rounded.ChevronRight, contentDescription = "Next period", tint = if (canGoNext) c.label else c.labelMuted.copy(alpha = 0.4f))
                             }
                         }
                     }
                 }
 
+                // Best day / Goal reached / Longest goal run clean summary card
+                item {
+                    CardShell(padding = 16.dp) {
+                        val bestDay = report.bestDay
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Best day", style = MaterialTheme.typography.bodyMedium, color = c.labelSecondary)
+                            Text(
+                                if (bestDay != null) "${bestDay.first} · ${numFmt.format(bestDay.second)}" else "—",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                                color = c.label
+                            )
+                        }
+                        HorizontalDivider(color = c.hairline, modifier = Modifier.padding(vertical = 10.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Goal reached", style = MaterialTheme.typography.bodyMedium, color = c.labelSecondary)
+                            Text(
+                                "${report.goalDays} of ${report.expectedDays}",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                                color = c.label
+                            )
+                        }
+                        HorizontalDivider(color = c.hairline, modifier = Modifier.padding(vertical = 10.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Longest goal run", style = MaterialTheme.typography.bodyMedium, color = c.labelSecondary)
+                            Text(
+                                "${report.longestGoalRun} days",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                                color = c.label
+                            )
+                        }
+                    }
+                }
+
+                // Period bars card
                 item {
                     CardShell(padding = 18.dp) {
-                        Text("${periodKind.name.lowercase().replaceFirstChar { it.uppercase() }} report", style = MaterialTheme.typography.bodyMedium, color = c.labelSecondary)
+                        Text(
+                            if (periodKind == ReportKind.MONTH) "AVERAGE BY WEEK" else "${periodKind.name} TOTAL",
+                            style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.2.sp),
+                            color = c.labelMuted
+                        )
                         Text(
                             numFmt.format(report.totalSteps),
-                            style = MaterialTheme.typography.displayLarge.copy(fontSize = 36.sp),
+                            style = MaterialTheme.typography.displayLarge.copy(fontSize = 34.sp),
                             color = c.label
                         )
                         Text(
-                            "Avg ${numFmt.format(report.avgPerDay)}/day · ${report.goalDays}/${report.loggedDays} goal days · best run ${report.longestGoalRun}d",
+                            "Avg ${numFmt.format(report.avgPerDay)}/day · ${report.loggedDays} logged days",
                             style = MaterialTheme.typography.bodyMedium,
                             color = c.labelMuted
                         )
                         Spacer(Modifier.height(14.dp))
                         val barValues = report.bars.map { it.steps.toFloat() }
-                        val barLabels = report.bars.map { it.start.toString().substring(5) }
+                        val barLabels = report.bars.map { b ->
+                            when (periodKind) {
+                                ReportKind.MONTH -> "${b.start.dayOfMonth}–${b.end.dayOfMonth}"
+                                ReportKind.YEAR -> b.start.month.name.take(1)
+                                else -> b.start.dayOfWeek.name.take(1)
+                            }
+                        }
                         val activeIdx = if (selectedReportBarIdx in report.bars.indices) selectedReportBarIdx
                         else report.bars.indexOfFirst { it.inProgress }
                         val activeBar = report.bars.getOrNull(activeIdx)
@@ -562,36 +675,109 @@ fun StatsScreen(
                             labels = barLabels,
                             highlightIndex = activeIdx,
                             goalLine = if (periodKind == ReportKind.WEEK) state.settings.dailyStepGoal.takeIf { it > 0 }?.toFloat() else null,
-                            onBarClick = { selectedReportBarIdx = it },
+                            onBarClick = { idx ->
+                                selectedReportBarIdx = idx
+                                report.bars.getOrNull(idx)?.let { bar ->
+                                    if (bar.start == bar.end && !bar.start.isAfter(today)) {
+                                        inspectedStepDate = bar.start
+                                    }
+                                }
+                            },
                             description = "Step report bars; tap a bar to view its step count"
                         )
                     }
                 }
 
+                // Hourly / Daily toggle with floating tooltip pill reading REAL slots for inspectedStepDate
                 item {
+                    val slotsForDay = state.allSlotsByDate[inspectedStepDate.toString()] ?: IntArray(24)
+                    val activeHour = if (selectedHourIdx in 0..23) selectedHourIdx else slotsForDay.indices.maxByOrNull { slotsForDay[it] } ?: 12
                     CardShell(padding = 16.dp) {
-                        val activeHour = if (selectedHourIdx in 0..23) selectedHourIdx else java.time.LocalTime.now().hour
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Today hourly breakdown", style = MaterialTheme.typography.titleMedium, color = c.label)
+                            Row(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(c.surfaceRaised)
+                                    .padding(3.dp)
+                            ) {
+                                listOf("Hourly", "Daily").forEachIndexed { idx, lbl ->
+                                    val selected = breakdownMode == idx
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(if (selected) c.label else Color.Transparent)
+                                            .clickable(role = Role.Tab) { breakdownMode = idx }
+                                            .padding(horizontal = 14.dp, vertical = 6.dp)
+                                    ) {
+                                        Text(lbl, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), color = if (selected) c.bg else c.labelSecondary)
+                                    }
+                                }
+                            }
                             Text(
-                                String.format(Locale.getDefault(), "%02d:00 · %d steps", activeHour, state.todaySlots[activeHour]),
+                                inspectedStepDate.toString(),
                                 style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                color = c.accentText
+                                color = c.labelMuted
                             )
                         }
+
                         Spacer(Modifier.height(10.dp))
-                        MiniBarChart(
-                            values = state.todaySlots.map { it.toFloat() },
-                            labels = listOf("00h", "12h", "23h"),
-                            highlightIndex = activeHour,
-                            onBarClick = { selectedHourIdx = it },
-                            description = "Hourly step distribution for today; tap a bar to inspect"
-                        )
+
+                        if (breakdownMode == 0) {
+                            val hStart = LocalDate.now().atTime(activeHour, 0).format(DateTimeFormatter.ofPattern("h:00 a"))
+                            val hEnd = LocalDate.now().atTime((activeHour + 1) % 24, 0).format(DateTimeFormatter.ofPattern("h:00 a"))
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(c.surfaceRaised)
+                                    .border(0.75.dp, c.hairline, CircleShape)
+                                    .padding(horizontal = 12.dp, vertical = 5.dp)
+                            ) {
+                                Text(
+                                    "$hStart–$hEnd · ${numFmt.format(slotsForDay[activeHour])} steps",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                    color = c.label
+                                )
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            MiniBarChart(
+                                values = slotsForDay.map { it.toFloat() },
+                                labels = listOf("12 AM", "12 PM", "12 AM"),
+                                highlightIndex = activeHour,
+                                onBarClick = { selectedHourIdx = it },
+                                description = "Hourly step breakdown for $inspectedStepDate"
+                            )
+                            if (slotsForDay.sum() == 0) {
+                                Spacer(Modifier.height(6.dp))
+                                Text("No hourly step slots recorded for $inspectedStepDate.", style = MaterialTheme.typography.labelSmall, color = c.labelMuted)
+                            }
+                        } else {
+                            val recent7 = (6L downTo 0L).map { offset ->
+                                val d = inspectedStepDate.minusDays(offset)
+                                d to (stepsByDate[d.toString()] ?: 0)
+                            }
+                            MiniBarChart(
+                                values = recent7.map { it.second.toFloat() },
+                                labels = recent7.map { it.first.dayOfWeek.name.take(1) },
+                                highlightIndex = 6,
+                                goalLine = state.settings.dailyStepGoal.takeIf { it > 0 }?.toFloat(),
+                                onBarClick = { idx ->
+                                    recent7.getOrNull(idx)?.first?.let { d ->
+                                        if (!d.isAfter(today)) inspectedStepDate = d
+                                    }
+                                },
+                                description = "Daily step bars ending on $inspectedStepDate"
+                            )
+                        }
                     }
+                }
+
+                // Time of day donut chart (Morning / Afternoon / Evening / Night)
+                item {
+                    TimeOfDayDonutCard(sums = dayParts.steps, includedDays = dayParts.included)
                 }
             }
 
@@ -1216,6 +1402,77 @@ private fun TrainingHeatmapCard(
         if (totalInSpan == 0) {
             Spacer(Modifier.height(8.dp))
             Text("Log workouts to light up your consistency grid.", style = MaterialTheme.typography.labelSmall, color = c.labelMuted)
+        }
+    }
+}
+
+@Composable
+private fun TimeOfDayDonutCard(
+    sums: LongArray,
+    includedDays: Int
+) {
+    val c = TrackerTheme.colors
+    val total = sums.sum().toFloat()
+    val colors = listOf(Color(0xFFDB2777), Color(0xFFEA580C), Color(0xFF3B82F6), Color(0xFF64748B))
+    val names = listOf("Morning", "Afternoon", "Evening", "Night")
+
+    CardShell(padding = 18.dp) {
+        Text(
+            "TIME OF DAY",
+            style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.2.sp),
+            color = c.labelMuted
+        )
+        Spacer(Modifier.height(6.dp))
+        if (total <= 0f || includedDays == 0) {
+            Text(
+                "Not enough hourly step data yet (requires days with ≥80% hourly slot coverage).",
+                style = MaterialTheme.typography.bodyMedium,
+                color = c.labelSecondary
+            )
+            return@CardShell
+        }
+
+        val topIdx = sums.indices.maxByOrNull { sums[it] } ?: 0
+        Text(
+            "You mostly walk in the ${names[topIdx].lowercase()}",
+            style = MaterialTheme.typography.titleMedium,
+            color = c.label
+        )
+        Spacer(Modifier.height(14.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
+            Canvas(modifier = Modifier.size(110.dp)) {
+                var startAngle = -90f
+                val stroke = 16.dp.toPx()
+                sums.forEachIndexed { idx, v ->
+                    val sweep = (v / total) * 360f
+                    if (sweep > 0.5f) {
+                        drawArc(
+                            color = colors[idx],
+                            startAngle = startAngle,
+                            sweepAngle = sweep,
+                            useCenter = false,
+                            style = Stroke(width = stroke)
+                        )
+                        startAngle += sweep
+                    }
+                }
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                names.forEachIndexed { idx, name ->
+                    val pct = ((sums[idx] / total) * 100f).toInt()
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(colors[idx]))
+                            Text(name, style = MaterialTheme.typography.bodyMedium, color = colors[idx])
+                        }
+                        Text("$pct%", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"), color = colors[idx])
+                    }
+                }
+            }
         }
     }
 }

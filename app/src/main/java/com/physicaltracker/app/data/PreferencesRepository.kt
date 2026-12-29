@@ -40,6 +40,11 @@ data class AppSettings(
     val themeMode: String = "dark",
     val activeWorkoutDraftJson: String = "",
     val favouriteExerciseIds: Set<String> = emptySet(),
+    val homeLayoutJson: String = "",
+    val autoBackupFrequency: String = "off",
+    val autoBackupKeepCount: Int = 3,
+    val autoBackupFolderUri: String = "",
+    val lastAutoBackupMs: Long = 0L,
     val seededSyntheticData: Boolean = false,
     val purgedLegacySampleData: Boolean = false,
     val currentDate: String = "",
@@ -70,6 +75,11 @@ class PreferencesRepository(private val context: Context) {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val ACTIVE_WORKOUT_DRAFT_JSON = stringPreferencesKey("active_workout_draft_json")
         val FAVOURITE_EXERCISES = stringSetPreferencesKey("favourite_exercises")
+        val HOME_LAYOUT_JSON = stringPreferencesKey("home_layout_json")
+        val AUTO_BACKUP_FREQ = stringPreferencesKey("auto_backup_freq")
+        val AUTO_BACKUP_KEEP = intPreferencesKey("auto_backup_keep")
+        val AUTO_BACKUP_FOLDER_URI = stringPreferencesKey("auto_backup_folder_uri")
+        val LAST_AUTO_BACKUP_MS = longPreferencesKey("last_auto_backup_ms")
         val SEEDED_SYNTHETIC = booleanPreferencesKey("seeded_synthetic")
         val PURGED_LEGACY_SAMPLE = booleanPreferencesKey("purged_legacy_sample_v2")
         val CURRENT_DATE = stringPreferencesKey("current_date")
@@ -100,6 +110,11 @@ class PreferencesRepository(private val context: Context) {
             themeMode = p[Keys.THEME_MODE] ?: "dark",
             activeWorkoutDraftJson = p[Keys.ACTIVE_WORKOUT_DRAFT_JSON] ?: "",
             favouriteExerciseIds = p[Keys.FAVOURITE_EXERCISES] ?: emptySet(),
+            homeLayoutJson = p[Keys.HOME_LAYOUT_JSON] ?: "",
+            autoBackupFrequency = p[Keys.AUTO_BACKUP_FREQ] ?: "off",
+            autoBackupKeepCount = (p[Keys.AUTO_BACKUP_KEEP] ?: 3).coerceIn(0, 5),
+            autoBackupFolderUri = p[Keys.AUTO_BACKUP_FOLDER_URI] ?: "",
+            lastAutoBackupMs = p[Keys.LAST_AUTO_BACKUP_MS] ?: 0L,
             seededSyntheticData = p[Keys.SEEDED_SYNTHETIC] ?: false,
             purgedLegacySampleData = p[Keys.PURGED_LEGACY_SAMPLE] ?: false,
             currentDate = p[Keys.CURRENT_DATE] ?: "",
@@ -138,6 +153,11 @@ class PreferencesRepository(private val context: Context) {
         val cur = prefs[Keys.FAVOURITE_EXERCISES] ?: emptySet()
         prefs[Keys.FAVOURITE_EXERCISES] = if (cur.contains(exerciseId)) cur - exerciseId else cur + exerciseId
     }
+    suspend fun setHomeLayoutJson(json: String) = context.settingsStore.edit { it[Keys.HOME_LAYOUT_JSON] = json }
+    suspend fun setAutoBackupFrequency(freq: String) = context.settingsStore.edit { it[Keys.AUTO_BACKUP_FREQ] = freq }
+    suspend fun setAutoBackupKeepCount(count: Int) = context.settingsStore.edit { it[Keys.AUTO_BACKUP_KEEP] = count.coerceIn(0, 5) }
+    suspend fun setAutoBackupFolderUri(uri: String) = context.settingsStore.edit { it[Keys.AUTO_BACKUP_FOLDER_URI] = uri }
+    suspend fun setLastAutoBackupMs(ms: Long) = context.settingsStore.edit { it[Keys.LAST_AUTO_BACKUP_MS] = ms }
     suspend fun markSeeded() = context.settingsStore.edit { it[Keys.SEEDED_SYNTHETIC] = true }
     suspend fun markLegacySampleDataPurged() = context.settingsStore.edit { it[Keys.PURGED_LEGACY_SAMPLE] = true }
 

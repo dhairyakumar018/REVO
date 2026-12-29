@@ -32,11 +32,16 @@ import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import com.physicaltracker.core.backup.RestorePreview
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -61,7 +66,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.physicaltracker.app.ui.TrackerViewModel
 import com.physicaltracker.app.ui.components.AppLaunchSplash
+import com.physicaltracker.app.ui.screens.AchievementsScreen
 import com.physicaltracker.app.ui.screens.ActiveWorkoutScreen
+import com.physicaltracker.app.ui.screens.BackupScreen
 import com.physicaltracker.app.ui.screens.ExercisesScreen
 import com.physicaltracker.app.ui.screens.PlanScreen
 import com.physicaltracker.app.ui.screens.SettingsScreen
@@ -95,13 +102,21 @@ private fun PhysicalTrackerRoot(vm: TrackerViewModel = viewModel()) {
     var currentTab by remember { mutableStateOf(RootTab.TODAY) }
     var statsInitialTab by remember { mutableStateOf(0) }
     var showSettings by remember { mutableStateOf(false) }
+    var showAchievements by remember { mutableStateOf(false) }
+    var showBackup by remember { mutableStateOf(false) }
     var showLaunchSplash by remember { mutableStateOf(true) }
     val snackbarHostState = remember { SnackbarHostState() }
 
-    BackHandler(enabled = showSettings && state.activeWorkout == null) {
+    BackHandler(enabled = showBackup && state.activeWorkout == null) {
+        showBackup = false
+    }
+    BackHandler(enabled = showAchievements && state.activeWorkout == null) {
+        showAchievements = false
+    }
+    BackHandler(enabled = showSettings && !showBackup && state.activeWorkout == null) {
         showSettings = false
     }
-    BackHandler(enabled = !showSettings && state.activeWorkout == null && currentTab != RootTab.TODAY) {
+    BackHandler(enabled = !showSettings && !showAchievements && !showBackup && state.activeWorkout == null && currentTab != RootTab.TODAY) {
         currentTab = RootTab.TODAY
     }
 
@@ -130,6 +145,10 @@ private fun PhysicalTrackerRoot(vm: TrackerViewModel = viewModel()) {
     val importLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri -> uri?.let { vm.stageBackupRestore(it) } }
+
+    val autoBackupFolderLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri -> uri?.let { vm.setAutoBackupFolder(it) } }
 
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -199,10 +218,35 @@ private fun PhysicalTrackerRoot(vm: TrackerViewModel = viewModel()) {
                 )
             }
 
+            showAchievements -> {
+                AchievementsScreen(
+                    state = state,
+                    onBack = { showAchievements = false }
+                )
+            }
+
+            showBackup -> {
+                BackupScreen(
+                    state = state,
+                    onBack = { showBackup = false },
+                    onImportFile = { importLauncher.launch(arrayOf("application/json", "text/csv", "*/*")) },
+                    onExportJson = { exportJsonLauncher.launch("kintempo-${LocalDate.now()}.json") },
+                    onExportWorkoutsCsv = { exportWorkoutsCsvLauncher.launch("kintempo-workouts-${LocalDate.now()}.csv") },
+                    onExportBodyweightCsv = { exportBodyweightCsvLauncher.launch("kintempo-bodyweight-${LocalDate.now()}.csv") },
+                    onExportStepsCsv = { exportStepsCsvLauncher.launch("kintempo-steps-${LocalDate.now()}.csv") },
+                    onPickAutoBackupFolder = { autoBackupFolderLauncher.launch(null) },
+                    onAutoBackupFrequency = vm::setAutoBackupFrequency,
+                    onAutoBackupKeepCount = vm::setAutoBackupKeepCount,
+                    onRunAutoBackupNow = vm::runAutoBackupNow,
+                    onResetStepHistory = vm::resetStepHistory
+                )
+            }
+
             showSettings -> {
                 SettingsScreen(
                     state = state,
                     onBack = { showSettings = false },
+                    onOpenBackup = { showBackup = true },
                     onThemeMode = vm::setThemeMode,
                     onWeightUnit = vm::setWeightUnit,
                     onDistanceUnit = vm::setDistanceUnit,
@@ -220,9 +264,7 @@ private fun PhysicalTrackerRoot(vm: TrackerViewModel = viewModel()) {
                     onExportWorkoutsCsv = { exportWorkoutsCsvLauncher.launch("kintempo-workouts-${LocalDate.now()}.csv") },
                     onExportBodyweightCsv = { exportBodyweightCsvLauncher.launch("kintempo-bodyweight-${LocalDate.now()}.csv") },
                     onExportStepsCsv = { exportStepsCsvLauncher.launch("kintempo-steps-${LocalDate.now()}.csv") },
-                    onImportFile = { importLauncher.launch(arrayOf("application/json", "text/csv", "*/*")) },
-                    onConfirmRestore = vm::confirmPendingRestore,
-                    onCancelRestore = vm::cancelPendingRestore
+                    onImportFile = { importLauncher.launch(arrayOf("application/json", "text/csv", "*/*")) }
                 )
             }
 
@@ -237,6 +279,8 @@ private fun PhysicalTrackerRoot(vm: TrackerViewModel = viewModel()) {
                         RootTab.TODAY -> TodayScreen(
                             state = state,
                             onOpenSettings = { showSettings = true },
+                            onOpenAchievements = { showAchievements = true },
+                            onSaveHomeLayout = vm::saveHomeLayout,
                             onRequestPermission = {
                                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                                     permissionLauncher.launch(arrayOf(Manifest.permission.ACTIVITY_RECOGNITION))
@@ -344,6 +388,58 @@ private fun PhysicalTrackerRoot(vm: TrackerViewModel = viewModel()) {
             visible = showLaunchSplash,
             onFinished = { showLaunchSplash = false }
         )
+        state.pendingRestore?.let { preview ->
+            AlertDialog(
+                onDismissRequest = vm::cancelPendingRestore,
+                containerColor = c.surfaceRaised,
+                title = { Text("Confirm local restore", color = c.label) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        when (preview) {
+                            is RestorePreview.JsonBackup -> {
+                                Text(
+                                    "This will replace your current workouts, bodyweight logs, hourly step slots, and daily step history on this device with:",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = c.labelSecondary
+                                )
+                                Text("• ${preview.workouts} workouts · ${preview.bodyweight} weigh-ins", style = MaterialTheme.typography.bodyMedium, color = c.label)
+                                Text("• ${preview.routines} routines · ${preview.customExercises} custom exercises", style = MaterialTheme.typography.bodyMedium, color = c.label)
+                                Text("• ${preview.stepDays} step days · ${preview.hourlySlots} hourly slots", style = MaterialTheme.typography.bodyMedium, color = c.label)
+                                if (preview.droppedRows > 0) {
+                                    Text("• ${preview.droppedRows} invalid rows will be skipped", style = MaterialTheme.typography.labelSmall, color = c.warning)
+                                }
+                            }
+                            is RestorePreview.StepsCsv -> {
+                                Text(
+                                    "This will merge step counts from the selected CSV into your local step history (overwriting matching dates):",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = c.labelSecondary
+                                )
+                                Text("• ${preview.stepDays} valid step days", style = MaterialTheme.typography.bodyMedium, color = c.label)
+                                if (preview.failedRows > 0) {
+                                    Text("• ${preview.failedRows} invalid rows will be skipped", style = MaterialTheme.typography.labelSmall, color = c.warning)
+                                }
+                            }
+                        }
+                        Text(
+                            "No data is uploaded to any cloud service. Export a backup first if you want to keep a copy.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = c.labelMuted
+                        )
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        onClick = vm::confirmPendingRestore,
+                        colors = ButtonDefaults.buttonColors(containerColor = c.danger, contentColor = androidx.compose.ui.graphics.Color.White),
+                        shape = CircleShape
+                    ) { Text("Restore & replace") }
+                },
+                dismissButton = {
+                    TextButton(onClick = vm::cancelPendingRestore) { Text("Cancel", color = c.labelSecondary) }
+                }
+            )
+        }
         }
     }
 }

@@ -51,7 +51,6 @@ import com.physicaltracker.app.ui.components.CardShell
 import com.physicaltracker.app.ui.theme.AccentPreset
 import com.physicaltracker.app.ui.theme.ThemeMode
 import com.physicaltracker.app.ui.theme.TrackerTheme
-import com.physicaltracker.core.backup.RestorePreview
 import com.physicaltracker.core.gym.EffortScale
 import com.physicaltracker.core.gym.FreezeRule
 import com.physicaltracker.core.gym.OneRmFormula
@@ -64,6 +63,7 @@ import com.physicaltracker.core.steps.StepMetrics
 fun SettingsScreen(
     state: TrackerUiState,
     onBack: () -> Unit,
+    onOpenBackup: () -> Unit,
     onThemeMode: (ThemeMode) -> Unit,
     onWeightUnit: (WeightUnit) -> Unit,
     onDistanceUnit: (DistanceUnit) -> Unit,
@@ -81,9 +81,7 @@ fun SettingsScreen(
     onExportWorkoutsCsv: () -> Unit,
     onExportBodyweightCsv: () -> Unit,
     onExportStepsCsv: () -> Unit,
-    onImportFile: () -> Unit,
-    onConfirmRestore: () -> Unit,
-    onCancelRestore: () -> Unit
+    onImportFile: () -> Unit
 ) {
     val c = TrackerTheme.colors
     val s = state.settings
@@ -291,10 +289,19 @@ fun SettingsScreen(
 
             // Data backup & export
             item {
-                CardShell(padding = 16.dp) {
-                    Text("Local data & backups", style = MaterialTheme.typography.titleMedium, color = c.label)
-                    Text("Stored only on this device. No cloud, no accounts, no network permission in FOSS build.", style = MaterialTheme.typography.bodyMedium, color = c.labelSecondary)
-                    Spacer(Modifier.height(12.dp))
+                CardShell(padding = 16.dp, onClick = onOpenBackup) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Backup & auto-backup", style = MaterialTheme.typography.titleMedium, color = c.label)
+                            Text("Local JSON/CSV export, safe restore, scheduled folder backups & step reset.", style = MaterialTheme.typography.bodyMedium, color = c.labelSecondary)
+                        }
+                        Text("Open →", style = MaterialTheme.typography.labelLarge, color = c.accentText)
+                    }
+                    Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         Button(
                             onClick = onExportJson,
@@ -309,28 +316,6 @@ fun SettingsScreen(
                             modifier = Modifier.weight(1f)
                         ) { Text("Import") }
                     }
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        Button(
-                            onClick = onExportWorkoutsCsv,
-                            colors = ButtonDefaults.buttonColors(containerColor = c.surfaceRaised, contentColor = c.label),
-                            shape = CircleShape,
-                            modifier = Modifier.weight(1f)
-                        ) { Text("Workouts CSV") }
-                        Button(
-                            onClick = onExportStepsCsv,
-                            colors = ButtonDefaults.buttonColors(containerColor = c.surfaceRaised, contentColor = c.label),
-                            shape = CircleShape,
-                            modifier = Modifier.weight(1f)
-                        ) { Text("Steps CSV") }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Button(
-                        onClick = onExportBodyweightCsv,
-                        colors = ButtonDefaults.buttonColors(containerColor = c.surfaceRaised, contentColor = c.label),
-                        shape = CircleShape,
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Bodyweight CSV") }
                 }
             }
 
@@ -378,59 +363,6 @@ fun SettingsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showCustomStepGoal = false }) { Text("Cancel", color = c.labelSecondary) }
-            }
-        )
-    }
-
-    state.pendingRestore?.let { preview ->
-        AlertDialog(
-            onDismissRequest = onCancelRestore,
-            containerColor = c.surfaceRaised,
-            title = { Text("Confirm local restore", color = c.label) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    when (preview) {
-                        is RestorePreview.JsonBackup -> {
-                            Text(
-                                "This will replace your current workouts, bodyweight logs, hourly step slots, and daily step history on this device with:",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = c.labelSecondary
-                            )
-                            Text("• ${preview.workouts} workouts · ${preview.bodyweight} weigh-ins", style = MaterialTheme.typography.bodyMedium, color = c.label)
-                            Text("• ${preview.routines} routines · ${preview.customExercises} custom exercises", style = MaterialTheme.typography.bodyMedium, color = c.label)
-                            Text("• ${preview.stepDays} step days · ${preview.hourlySlots} hourly slots", style = MaterialTheme.typography.bodyMedium, color = c.label)
-                            if (preview.droppedRows > 0) {
-                                Text("• ${preview.droppedRows} invalid rows will be skipped", style = MaterialTheme.typography.labelSmall, color = c.warning)
-                            }
-                        }
-                        is RestorePreview.StepsCsv -> {
-                            Text(
-                                "This will merge step counts from the selected CSV into your local step history (overwriting matching dates):",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = c.labelSecondary
-                            )
-                            Text("• ${preview.stepDays} valid step days", style = MaterialTheme.typography.bodyMedium, color = c.label)
-                            if (preview.failedRows > 0) {
-                                Text("• ${preview.failedRows} invalid rows will be skipped", style = MaterialTheme.typography.labelSmall, color = c.warning)
-                            }
-                        }
-                    }
-                    Text(
-                        "No data is uploaded to any cloud service. Export a backup first if you want to keep a copy.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = c.labelMuted
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = onConfirmRestore,
-                    colors = ButtonDefaults.buttonColors(containerColor = c.danger, contentColor = Color.White),
-                    shape = CircleShape
-                ) { Text("Restore & replace") }
-            },
-            dismissButton = {
-                TextButton(onClick = onCancelRestore) { Text("Cancel", color = c.labelSecondary) }
             }
         )
     }

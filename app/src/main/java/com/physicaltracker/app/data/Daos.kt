@@ -129,6 +129,9 @@ interface StepDao {
     suspend fun getSlotsForDate(date: String): List<StepHourlySlotEntity>
 
     @Query("SELECT * FROM step_hourly_slots ORDER BY date ASC, slot ASC")
+    fun observeAllSlots(): Flow<List<StepHourlySlotEntity>>
+
+    @Query("SELECT * FROM step_hourly_slots ORDER BY date ASC, slot ASC")
     suspend fun getAllSlots(): List<StepHourlySlotEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

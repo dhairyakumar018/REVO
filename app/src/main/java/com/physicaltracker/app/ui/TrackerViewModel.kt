@@ -13,7 +13,11 @@ import com.physicaltracker.app.data.GymScheduleEntity
 import com.physicaltracker.app.data.StepAdjustmentEntity
 import com.physicaltracker.app.data.StepDailyEntity
 import com.physicaltracker.app.data.StepHourlySlotEntity
+import com.physicaltracker.app.service.AutoBackupFrequency
+import com.physicaltracker.app.service.AutoBackupManager
 import com.physicaltracker.app.service.StepSyncManager
+import com.physicaltracker.core.ui.HomeCardConfig
+import com.physicaltracker.core.ui.HomeLayoutCodec
 import com.physicaltracker.app.widget.WidgetUpdater
 import com.physicaltracker.core.backup.BackupPreview
 import com.physicaltracker.core.backup.BackupSnapshot
@@ -82,6 +86,7 @@ data class TrackerUiState(
     val bodyweight: List<BodyweightEntry> = emptyList(),
     val stepDays: List<StepDay> = emptyList(),
     val todaySlots: IntArray = IntArray(24),
+    val allSlotsByDate: Map<String, IntArray> = emptyMap(),
     val exerciseMediaUris: Map<String, String> = emptyMap(),
     val todayDate: String = LocalDate.now().toString(),
     val todaySteps: Int = 0,
@@ -108,7 +113,7 @@ class TrackerViewModel(application: Application) : AndroidViewModel(application)
     private val _sensorAvailability = MutableStateFlow(StepSyncManager.checkAvailability(app))
     private val _pendingRestore = MutableStateFlow<RestorePreview?>(null)
     private val _statusBanner = MutableStateFlow<String?>(null)
-    private val todayIso = LocalDate.now().toString()
+    private val _todayIso = MutableStateFlow(LocalDate.now().toString())
     private var restJob: Job? = null
 
     val uiState: StateFlow<TrackerUiState> = combine(
@@ -122,16 +127,24 @@ class TrackerViewModel(application: Application) : AndroidViewModel(application)
             gymDao.observeWorkouts().map { it.map { w -> w.toDomain() } },
             gymDao.observeBodyweight().map { it.map { b -> b.toDomain() } },
             stepDao.observeAllDays().map { it.map { d -> StepDay(d.date, d.steps) } },
-            stepDao.observeSlotsForDate(todayIso).map { list ->
-                IntArray(24).also { arr -> list.forEach { if (it.slot in 0..23) arr[it.slot] = it.steps } }
+            stepDao.observeAllSlots().map { list ->
+                val map = mutableMapOf<String, IntArray>()
+                list.forEach { slot ->
+                    if (slot.slot in 0..23) {
+                        map.getOrPut(slot.date) { IntArray(24) }[slot.slot] = slot.steps
+                    }
+                }
+                map.toMap()
             }
         ) { w, bw, sd, sl -> Quad(w, bw, sd, sl) },
         combine(_activeWorkout, _restRemaining, _restTotal, _restPaused) { aw, rr, rt, rp -> Quad(aw, rr, rt, rp) },
-        combine(_sensorAvailability, _statusBanner, _pendingRestore) { sa, sb, pr -> Triple(sa, sb, pr) }
+        combine(_sensorAvailability, _statusBanner, _pendingRestore, _todayIso) { sa, sb, pr, td -> Quad(sa, sb, pr, td) }
     ) { g1, g2, active, misc ->
+        val todayIso = misc.fourth
         val todaySteps = g2.third.firstOrNull { it.date == todayIso }?.steps
             ?: g1.first.todayStepsCache.takeIf { g1.first.currentDate == todayIso }
             ?: 0
+        val todaySlots = g2.fourth[todayIso] ?: IntArray(24)
         val mediaMap = g1.second.mapNotNull { e -> e.localMediaUri?.let { e.id to it } }.toMap()
         val savedDraft = if (active.first == null && g1.first.activeWorkoutDraftJson.isNotBlank()) {
             DraftCodec.decode(g1.first.activeWorkoutDraftJson)
@@ -144,7 +157,8 @@ class TrackerViewModel(application: Application) : AndroidViewModel(application)
             workouts = g2.first,
             bodyweight = g2.second,
             stepDays = g2.third,
-            todaySlots = g2.fourth,
+            todaySlots = todaySlots,
+            allSlotsByDate = g2.fourth,
             exerciseMediaUris = mediaMap,
             todayDate = todayIso,
             todaySteps = todaySteps,
@@ -162,6 +176,8 @@ class TrackerViewModel(application: Application) : AndroidViewModel(application)
     private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
 
     fun refreshSensorAvailability() {
+        val currentIso = LocalDate.now().toString()
+        if (_todayIso.value != currentIso) _todayIso.value = currentIso
         val status = StepSyncManager.checkAvailability(app)
         _sensorAvailability.value = status
         if (status == SensorAvailability.AVAILABLE) {
@@ -410,7 +426,7 @@ class TrackerViewModel(application: Application) : AndroidViewModel(application)
             if (completedEntries.isNotEmpty()) {
                 val workout = Workout(
                     id = "w-${UUID.randomUUID().toString().take(8)}",
-                    date = todayIso,
+                    date = _todayIso.value,
                     name = cur.name,
                     startMs = cur.startMs,
                     endMs = System.currentTimeMillis(),
@@ -498,7 +514,7 @@ class TrackerViewModel(application: Application) : AndroidViewModel(application)
         prefs.toggleFavouriteExercise(exerciseId)
     }
 
-    fun logBodyweight(weight: Double, date: String = todayIso, note: String = "") {
+    fun logBodyweight(weight: Double, date: String = _todayIso.value, note: String = "") {
         if (!weight.isFinite() || weight <= 0.0) return
         viewModelScope.launch(Dispatchers.IO) {
             gymDao.upsertBodyweight(BodyweightEntry(date, weight, System.currentTimeMillis(), note).toEntity())
@@ -541,6 +557,51 @@ class TrackerViewModel(application: Application) : AndroidViewModel(application)
     fun setFreezeRule(r: FreezeRule) = viewModelScope.launch { prefs.setFreezeRule(r) }
     fun setAccentKey(key: String) = viewModelScope.launch { prefs.setAccentKey(key) }
     fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { prefs.setThemeMode(mode.key) }
+
+    fun saveHomeLayout(items: List<HomeCardConfig>) = viewModelScope.launch {
+        prefs.setHomeLayoutJson(HomeLayoutCodec.encode(items))
+    }
+
+    fun setAutoBackupFrequency(freq: AutoBackupFrequency) = viewModelScope.launch {
+        prefs.setAutoBackupFrequency(freq.key)
+        AutoBackupManager.reschedule(app, freq)
+    }
+
+    fun setAutoBackupKeepCount(count: Int) = viewModelScope.launch {
+        prefs.setAutoBackupKeepCount(count)
+    }
+
+    fun setAutoBackupFolder(uri: Uri) = viewModelScope.launch {
+        runCatching {
+            app.contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            )
+        }
+        prefs.setAutoBackupFolderUri(uri.toString())
+        _statusBanner.value = "Auto-backup folder saved"
+    }
+
+    fun runAutoBackupNow() = viewModelScope.launch(Dispatchers.IO) {
+        val s = uiState.value.settings
+        if (s.autoBackupFolderUri.isBlank()) {
+            _statusBanner.value = "Choose an auto-backup folder first"
+            return@launch
+        }
+        AutoBackupManager.runBackupToTree(app, s.autoBackupFolderUri, s.autoBackupKeepCount)
+            .onSuccess { name -> _statusBanner.value = "Saved $name" }
+            .onFailure { _statusBanner.value = "Auto-backup failed: ${it.message}" }
+    }
+
+    fun resetStepHistory() = viewModelScope.launch(Dispatchers.IO) {
+        stepDao.clearDays()
+        stepDao.clearSlots()
+        stepDao.clearAdjustments()
+        prefs.resetStepBaselineOnBoot()
+        prefs.saveStepBaseline(_todayIso.value, 0, -1, -1L, System.currentTimeMillis())
+        WidgetUpdater.updateAll(app, 0, uiState.value.settings.dailyStepGoal)
+        _statusBanner.value = "Cleared all local step history"
+    }
 
     // === BACKUP / EXPORT / IMPORT (SAF local files, zero network) ===
 
