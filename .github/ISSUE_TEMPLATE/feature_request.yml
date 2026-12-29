@@ -1,0 +1,26 @@
+name: Feature request
+description: Suggest an offline-first improvement or new feature
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+      description: Describe the workflow or need clearly.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: How should it work while staying offline-first, low-energy, and free of fake data?
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Alignment check
+      options:
+        - label: Works offline without INTERNET permission or cloud accounts
+        - label: Does not require an always-running foreground service or persistent notification
+        - label: Uses no proprietary assets (e.g. Gym visual media or ExerciseDB text)

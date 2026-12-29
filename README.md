@@ -2,6 +2,8 @@
   <img src="docs/assets/banner.svg" alt="FORMA banner — offline-first Android activity and workout tracker" width="100%" />
 
   <p>
+    <a href="https://github.com/dhairyakumar018/FORMA/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/dhairyakumar018/FORMA/ci.yml?branch=main&style=flat-square&labelColor=0B0D11&label=CI" alt="CI status" /></a>
+    <a href="https://github.com/dhairyakumar018/FORMA/releases"><img src="https://img.shields.io/github/v/release/dhairyakumar018/FORMA?include_prereleases&style=flat-square&labelColor=0B0D11" alt="Latest release" /></a>
     <img src="https://img.shields.io/badge/platform-Android%208.0%2B%20(API%2026--35)-A3E635?style=flat-square&labelColor=0B0D11" alt="Android 8.0+" />
     <img src="https://img.shields.io/badge/stack-Kotlin%20%2B%20Jetpack%20Compose-38BDF8?style=flat-square&labelColor=0B0D11" alt="Kotlin and Jetpack Compose" />
     <img src="https://img.shields.io/badge/network-Offline--Only%20(FOSS)-2EE67D?style=flat-square&labelColor=0B0D11" alt="Offline-Only FOSS" />
@@ -143,6 +145,21 @@ adb install -r app\build\outputs\apk\foss\debug\app-foss-debug.apk
 - **Upgrading from the earliest prototype APK:** That early build seeded synthetic sample history. Upgrades automatically purge tagged sample workouts/bodyweight/unused default routines, and clearing app data once removes any legacy sample step rows.
 - **Exercise photo/video media:** `openGym`'s photographic stills/animations are **not** bundled because they are proprietary Gym visual assets excluded from AGPL-3.0. FORMA ships original offline vector form diagrams and lets you attach your own local photos/videos.
 - **Known minor item:** `TrackerViewModel` initializes `todayIso` once per instance creation.
+
+---
+
+## Contributing & Open Source
+
+Contributions are welcome! Please read:
+- [CONTRIBUTING.md](CONTRIBUTING.md) — setup, FOSS rules, and pull request workflow
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — community guidelines
+- [SECURITY.md](SECURITY.md) — privacy model and private vulnerability reporting
+- [CHANGELOG.md](CHANGELOG.md) — release history and known limitations
+
+### F-Droid Readiness Notes
+- `dependenciesInfo { includeInApk = false; includeInBundle = false }` is already configured in [app/build.gradle.kts](app/build.gradle.kts).
+- The default `foss` flavor contains zero Google Play Services, zero `INTERNET` permission, and only clean-room AGPL-3.0-or-later code/assets.
+- Release signing and reproducible-build verification are not yet configured for a formal F-Droid submission (currently alpha debug builds only).
 
 ---
 

@@ -1,0 +1,49 @@
+name: Bug report
+description: Report a crash, step-tracking issue, workout bug, or UI glitch
+labels: [bug]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: A clear description of the bug and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Go to ...
+        2. Tap ...
+        3. See error ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version & flavor
+      placeholder: e.g. 0.1.0-alpha.1 (foss debug)
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device & Android version
+      placeholder: e.g. Pixel 7, Android 15 (API 35)
+    validations:
+      required: true
+  - type: dropdown
+    id: sensor
+    attributes:
+      label: Step sensor status (Settings → Build & sensor status)
+      options:
+        - AVAILABLE
+        - PERMISSION_DENIED
+        - SENSOR_MISSING
+        - Not sure / workout-only issue
+  - type: textarea
+    id: theme
+    attributes:
+      label: Theme & extra context / logs
+      description: Mention Dark/Light/System mode, OEM battery settings, or paste logcat snippets (remove personal data).
