@@ -1,0 +1,26 @@
+name: Exercise catalogue correction
+description: Report an inaccuracy in exercise names, muscles, equipment, or form cues
+title: "[Exercise] "
+labels: ["catalogue"]
+body:
+  - type: input
+    id: exercise_name
+    attributes:
+      label: Exercise name or ID
+      placeholder: e.g. Romanian Deadlift (pt-rdl-bar)
+    validations:
+      required: true
+  - type: textarea
+    id: correction
+    attributes:
+      label: What should be corrected?
+      description: Please suggest accurate anatomy, equipment, or cue wording.
+    validations:
+      required: true
+  - type: checkboxes
+    id: compliance
+    attributes:
+      label: Clean-room check
+      options:
+        - label: This correction does not copy copyrighted third-party catalogue text.
+          required: true

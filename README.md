@@ -1,186 +1,204 @@
 <div align="center">
-  <img src="docs/assets/banner.svg" alt="REVO banner — Become your next self." width="100%" />
+  <img src="docs/assets/banner.svg" alt="REVO Human — Understand your body. Build your potential." width="100%" />
 
   <p>
-    <a href="https://github.com/dhairyakumar018/REVO/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/dhairyakumar018/REVO/ci.yml?branch=main&style=flat-square&labelColor=0B0D11&label=CI" alt="CI status" /></a>
-    <a href="https://github.com/dhairyakumar018/REVO/releases"><img src="https://img.shields.io/github/v/release/dhairyakumar018/REVO?include_prereleases&style=flat-square&labelColor=0B0D11" alt="Latest release" /></a>
-    <img src="https://img.shields.io/badge/platform-Android%208.0%2B%20(API%2026--35)-A3E635?style=flat-square&labelColor=0B0D11" alt="Android 8.0+" />
-    <img src="https://img.shields.io/badge/stack-Kotlin%20%2B%20Jetpack%20Compose-38BDF8?style=flat-square&labelColor=0B0D11" alt="Kotlin and Jetpack Compose" />
-    <img src="https://img.shields.io/badge/network-Offline--Only%20(FOSS)-2EE67D?style=flat-square&labelColor=0B0D11" alt="Offline-Only FOSS" />
-    <img src="https://img.shields.io/badge/tests-76%20passing-2EE67D?style=flat-square&labelColor=0B0D11" alt="76 passing unit tests" />
-    <img src="https://img.shields.io/badge/license-AGPL--3.0--or--later-FF4D8D?style=flat-square&labelColor=0B0D11" alt="AGPL-3.0-or-later" />
+    <a href="https://github.com/dhairyakumar018/REVO/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/dhairyakumar018/REVO/ci.yml?branch=main&style=flat-square&labelColor=10151D&label=CI" alt="CI status" /></a>
+    <a href="https://github.com/dhairyakumar018/REVO/releases"><img src="https://img.shields.io/github/v/release/dhairyakumar018/REVO?include_prereleases&style=flat-square&labelColor=10151D" alt="Latest release" /></a>
+    <img src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026--35)-FF7849?style=flat-square&labelColor=10151D" alt="Android 8.0+" />
+    <img src="https://img.shields.io/badge/Kotlin-2.1.21-8C9CFF?style=flat-square&labelColor=10151D" alt="Kotlin 2.1.21" />
+    <img src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-59C7B0?style=flat-square&labelColor=10151D" alt="Jetpack Compose" />
+    <img src="https://img.shields.io/badge/tests-98%20passing-64C98A?style=flat-square&labelColor=10151D" alt="98 passing unit tests" />
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0--or--later-8794A5?style=flat-square&labelColor=10151D" alt="AGPL-3.0-or-later" /></a>
   </p>
 
   <p>
-    <strong>REVO — Become your next self.</strong> A single, offline-first native Android app combining daily step tracking and strength workout logging — no accounts, no cloud sync, no ads, no ongoing tracking notification.
+    <strong>REVO</strong> is an offline-first, privacy-focused Android fitness application designed to help you understand your body, track daily movement, plan workouts and monitor training progress without relying on mandatory cloud services.
   </p>
 </div>
 
----
+## Table of Contents
 
-## Highlights
-
-- **Dark, Light & System Theme Modes + Launch Animation** — Defaults to matte OLED `#000000` with acid-lime `#A3E635` (plus 4 extra accent presets), selectable **Light** and **System** modes with contrast-adjusted accent text/icons, a skippable heart-ring app-open animation, proper system Back navigation, and a workout close confirmation dialog (`Save draft` / `Discard` / `Keep going`).
-- **Triple Nested Heart-Shaped Activity Rings** — Inspired by modern minimalist health dashboards:
-  - **Outer ring (Emerald `#2EE67D`):** Steps from the hardware `TYPE_STEP_COUNTER` vs. your daily step goal.
-  - **Middle ring (Sky Cyan `#38BDF8`):** Active time from **real logged workout durations only** vs. your active-minute goal.
-  - **Inner ring (Coral Pink `#FF4D8D`):** Estimated activity calories (heuristic) vs. your calorie goal.
-- **Weekly Activity Report, Calendar & Full Workout History** — Tappable 7-day bar chart clearly distinguishing missing/unrecorded days from recorded `0` steps, partial-week/missing-sensor chips, real workout count, volume, duration, locally calculated personal records (PRs), a concise locally generated insight (vs. last week / most active day), a monthly workout calendar, full browsable workout history with set/rep/duration details, and one-tap **Repeat workout**.
-- **Unfinished Session Recovery** — In-progress workout drafts are saved locally in DataStore so accidental closure never loses checked sets (`Resume` / `Discard` banner on `Today`).
-- **Interactive Week Strip & Tappable Step Bars** — Jump across days/weeks or tap any bar in the **Weekly steps**, **Week/Month report**, or **Hourly breakdown** charts to inspect that exact day or hour's real recorded count.
-- **Quiet, Low-Energy Automatic Step Tracking** — No always-running foreground service, no persistent tracking notice, and no manual step-edit dialog.
-  - Live listener attaches **only** while the app is visible (`ON_RESUME..ON_PAUSE`).
-  - Periodic background sync runs via `WorkManager` (15-min platform minimum) using the hardware cumulative counter and reboot-safe delta tracking (`elapsedRealtime()` + counter-decrease detection).
-- **Clean Fresh Start** — Ships with **0 workouts, 0 bodyweight logs, 0 steps, 0 streaks, and an empty Plan** — only the original 24-exercise catalogue is preloaded so you start with your own real data.
-- **Custom Routine Builder & Gym-Floor Controls** — Create, edit, and delete custom routines (per-exercise sets, reps/seconds, starting weight, progression policy), optional `PPL`/`Upper-Lower` starter templates on demand, keep-screen-awake during active workouts, remove exercises mid-session, live PR indicator above prior bests, 7-formula + weighted-ensemble 1RM estimation, quarter-unit integer plate solver, bodyweight interpolation & 21-day OLS weekly rate, and weekly streaks with freezes.
-- **Customize · Home & Streak Calendar Sheet** — Reorder Home cards or set each to **Show / Collapsed / Hide**; tap the **Gym streak** card to open a monthly streak calendar with freeze snowflake indicators and flame markers on active weeks.
-- **Achievements, Time-of-Day Donut & Local Auto-Backup** — Dedicated **Achievements** screen (records + 20 step milestones from `10k` to `20M`), `Week / Month / Year` step reports with **Best day / Goal reached / Longest goal run**, `Hourly / Daily` toggle reading real historical per-day slots with floating tooltip pills, **Time of day** donut (`Morning / Afternoon / Evening / Night`), and a dedicated **Backup** screen with scheduled local SAF folder auto-backup (`Off / Daily / Weekly`, keep `All / 1–5`), two-step restore preview, and safe **Reset step history**.
-- **Exercise Favourites & Equipment Filters** — Filter the exercise catalogue by body part, equipment, or locally saved favourites (`★ Saved`), plus original 2-phase animated geometric form diagrams and optional **user-supplied local photo/video attachment** via Android's Storage Access Framework (`ACTION_OPEN_DOCUMENT`).
-- **Strictly Separated Local Data & Safe Backups** — Separate Room table groups (`gym_*` vs. `step_*`), custom daily step goal (`0–100,000` steps), full JSON backup/restore with **two-step preview & overwrite confirmation dialog** (no automatic cloud upload), and RFC 4180 formula-safe CSV exports for **workouts, bodyweight, and steps**.
-- **Optional Health Connect Integration** — Connect Android Health Connect (`connect-client:1.1.0-alpha11`) via **Settings → Health Connect** to import all available authorized history (`Activity`, `Workouts`, `Body`, plus opt-in sensitive `Heart & Recovery`, `Sleep`, `Nutrition & Hydration`, and `Other Vitals`) in 30-day paginated batches, with foreground auto-sync (15-min freshness, zero polling), change-token incremental updates, and safe hybrid step reconciliation that never double-counts overlapping local + external steps. See [docs/health-connect.md](docs/health-connect.md).
-- **FOSS Offline-by-Design** — Default `foss` flavor includes **no `INTERNET` permission**, **no `ACCESS_NETWORK_STATE`**, **no `POST_NOTIFICATIONS`**, **no `FOREGROUND_SERVICE_HEALTH`**, and zero Google Play Services.
+- [Overview](#overview)
+- [Screenshots](#screenshots)
+- [Features](#features)
+- [REVO Human Design](#revo-human-design)
+- [Health Connect Integration](#health-connect-integration)
+- [Human Atlas & Exercise Media](#human-atlas--exercise-media)
+- [Privacy & Offline Architecture](#privacy--offline-architecture)
+- [Technology Stack & Architecture](#technology-stack--architecture)
+- [Installation & Build from Source](#installation--build-from-source)
+- [Permissions](#permissions)
+- [Roadmap](#roadmap)
+- [Contributing](#contributing)
+- [Asset Attribution](#asset-attribution)
+- [License & Developer](#license--developer)
 
 ---
 
-## Architecture
+## Overview
+
+REVO combines automatic low-energy step counting, structured strength training, an interactive anatomical **Human Atlas**, offline fitness calculators, and optional **Android Health Connect** synchronization in a single native Android app.
+
+It starts completely clean — **zero fabricated workouts, zero fake streaks, and an empty Plan** — with no account, no cloud database, no analytics, and no persistent tracking notification.
+
+## Screenshots
+
+> **Status:** No physical Android device or emulator is attached in the current CI/build environment, so captured device screenshots are not yet stored in `docs/screenshots/`. The graphic below is an **illustrated layout preview** (design schematic only, not a device screenshot).
 
 <div align="center">
-  <img src="docs/assets/architecture.svg" alt="REVO two-module architecture diagram" width="100%" />
+  <img src="docs/assets/app-preview.svg" alt="REVO illustrated UI layout preview — schematic only" width="100%" />
 </div>
 
-| Module | Responsibility |
-|---|---|
-| **`:core`** (pure Kotlin JVM, zero Android deps) | `gym/` (`OneRmCalculator`, `PersonalRecords`, `MuscleRecovery`, `ProgressionEngine`, `PlateCalculator`, `ActiveWorkoutDraft`, `BodyweightAnalytics`, `WorkoutStreak`, `StarterCatalogue`), `steps/` (`StepCounterEngine`, `StepBaselineReducer`, `StepAchievements`, `DailyActivityCalculator`, `StepMetrics`, `StepReports`, `FakeStepSensor`), `health/` (`HealthModels`, `StepReconciliationEngine`, `HealthSyncPolicy`), `report/` (`WeeklyActivityReport`), `backup/` (`CsvCodec`, `JsonBackupCodec`, `BackupPreview`), `ui/` (`HomeLayoutConfig`). |
-| **`:app`** (Kotlin, Jetpack Compose, Material 3, Room v3, DataStore, WorkManager, Health Connect) | Compose screens (`Today`, `Plan`, `ActiveWorkout`, `Stats`, `Exercises`, `Achievements`, `Settings`, `HealthConnect`, `Backup`), animated `ActivityHeartRings` (SDF level sets) & `ExerciseFormGuide` canvases, `health/` (`HealthConnectManager`, `HealthRecordAdapters`, `HealthSyncCoordinator`), `StepSyncManager` + `StepSyncWorker`, `AutoBackupManager`, `BootReceiver`, `MidnightRolloverReceiver`, and Home Screen widgets (`CompactStepWidgetProvider`, `RingStepWidgetProvider`). |
-
-See [docs/source-audit-and-licenses.md](docs/source-audit-and-licenses.md) for the full upstream reference audit (`openGym` and `Stepsy`) and architecture notes, and [docs/superpowers/plans/2026-12-30-physical-tracker-android.md](docs/superpowers/plans/2026-12-30-physical-tracker-android.md) for the phased build plan.
-
----
-
-## App Preview & Screenshots
-
-<div align="center">
-  <img src="docs/assets/app-preview.svg" alt="REVO illustrated UI layout preview showing Today, Plan, Stats, and Achievements screens" width="100%" />
-</div>
-
-> **Honest status:** The graphic above is an **illustrated layout preview** built from the app's design tokens and screen layouts — **not** a captured Android screenshot. This build environment has no attached physical device or Android emulator (`adb devices -l` returned empty).
-
-Once installed on a phone or emulator, capture real screenshots into `docs/screenshots/`:
+To contribute real screenshots using isolated synthetic data:
 
 ```powershell
-adb exec-out screencap -p > docs\screenshots\today.png
-adb exec-out screencap -p > docs\screenshots\plan.png
-adb exec-out screencap -p > docs\screenshots\workout.png
-adb exec-out screencap -p > docs\screenshots\stats.png
-adb exec-out screencap -p > docs\screenshots\exercises.png
+adb exec-out screencap -p > docs\screenshots\today-dark.png
+adb exec-out screencap -p > docs\screenshots\human-atlas.png
+adb exec-out screencap -p > docs\screenshots\active-workout.png
+adb exec-out screencap -p > docs\screenshots\health-connect.png
 ```
 
----
+## Features
 
-## Permissions & Privacy (Verified from Merged FOSS Manifest)
+All items below are **implemented in source and covered by JVM unit tests** where applicable. Incomplete items are listed under [Roadmap](#roadmap).
 
-| Permission / Feature | Present? | Purpose |
+### Movement and Activity
+- Automatic hardware step counting (`TYPE_STEP_COUNTER`) with reboot-safe delta tracking and low-energy `WorkManager` sync (15-min minimum, no ongoing foreground notification).
+- Daily step goals (presets + custom `0–100,000`), segmented progress track, and interactive 7-day week strip.
+- **Reconciled Active Time** combining local timed workouts and Health Connect `ExerciseSessionRecord` / `EXERCISE_DURATION_TOTAL` aggregates with overlap deduplication and midnight-crossing splitting.
+- Step-based distance and calorie estimates (explicitly labeled as estimates; resting BMR / total calories honestly marked unavailable unless imported).
+- Historical daily/weekly/monthly reports with tappable charts distinguishing missing records from confirmed `0` steps.
+- 20 cumulative step milestones (`10k` to `20M`) and personal step records in **Achievements**.
+
+### Training
+- Empty fresh-start **Plan** screen with custom routine builder/editor, optional `PPL` / `Upper-Lower` starter templates, and a local deterministic **Smart Workout Builder** (review before saving).
+- Active workout logging with keep-screen-awake, adjustable auto-start rest timer (`15–600s`), barbell plate calculator, live PR indicators, and **unfinished session recovery** across app closures.
+- Browsable workout history, workout detail view, one-tap **Repeat workout**, monthly workout calendar, and weekly streaks with freezes.
+- **24-exercise original catalogue** with search aliases (`RDL`, `OHP`, `BP`, etc.), body part / equipment / favourite filters, custom exercise creation, and a dedicated **Exercise Detail** screen.
+- Offline **Tools** suite: barbell plate calculator, warm-up set suggestions, `%1RM` table, stopwatch, and interval timer.
+
+### Human Atlas
+- Interactive front and back anatomical muscle map (`Body` screen) derived from **MuscleMap (MIT)** covering **17 muscle regions**.
+- Logged training distribution across `Today`, `7 days`, and `30 days` (`1.0` primary, `0.5` secondary working sets — never claimed as medical recovery, soreness, or injury risk).
+- Accessible list-based muscle explorer, Muscle Detail bottom sheet, and real body measurements (REVO weigh-ins + Health Connect).
+
+### Health Connect
+- Optional connection via **Settings → Health Connect** (REVO works fully without it).
+- 7 modular data categories (sensitive categories default **OFF** with explicit opt-in).
+- Paginated 30-day historical imports (`All available history` default, respecting `READ_HEALTH_DATA_HISTORY`).
+- Automatic non-blocking foreground sync (15-min freshness, 30s debounce, single-flight mutex) with change-token incremental updates and expired-token recovery.
+- Hybrid step reconciliation (`StepReconciliationEngine`) and pause-aware Active Time reconciliation (`ActiveTimeReconciler`) that prevent double-counting overlapping local and imported records.
+- Two-option disconnect: keep imported records locally or delete all imported Health Connect data from REVO.
+
+### Privacy & Customization
+- Offline-first private Room v3 storage with non-destructive migrations (`1 → 2 → 3`).
+- `Dark`, `Light`, and `System` theme modes, 4 accent presets, `Reduced motion`, `Haptic feedback`, and customizable Home dashboard cards (`Show / Collapsed / Hide` + reorder).
+- Two-step JSON backup/restore preview, formula-safe CSV exports (workouts, bodyweight, steps), and optional scheduled local SAF folder auto-backup.
+
+## REVO Human Design
+
+| Role | Dark | Light |
 |---|---|---|
-| `ACTIVITY_RECOGNITION` | Yes | Runtime permission (API 29+) to read the hardware step counter |
-| `RECEIVE_BOOT_COMPLETED` | Yes | Clears saved counter baseline after reboot and reschedules `WorkManager` sync |
-| `android.hardware.sensor.stepcounter` | **`required="false"`** | Optional so devices without a step sensor still install and run workouts |
-| `INTERNET` / `ACCESS_NETWORK_STATE` | **No** | Offline-by-design |
-| `POST_NOTIFICATIONS` | **No** | No ongoing tracking notification or notification prompt |
-| `FOREGROUND_SERVICE_HEALTH` | **No** | No app foreground service |
-| `WAKE_LOCK` / `FOREGROUND_SERVICE` | Transitive (`androidx.work`) | Pulled in by AndroidX `WorkManager` (`SystemForegroundService`); REVO never starts a foreground service or posts a notification |
+| Canvas | `#10151D` | `#F3F5F7` |
+| Surface | `#1B2430` | `#FFFFFF` |
+| Elevated | `#24303D` | `#EFF3F7` |
+| Signature Accent | `#FF7849` | `#C64B24` |
+| Primary Text | `#EDF1F5` | `#10151D` |
+| Secondary Text | `#8794A5` | `#566575` |
+| Border | `#303B49` | `#D9E0E7` |
 
----
+Semantic data colors distinguish movement/training (`#FF7849`), heart (`#F06A80`), sleep (`#8C9CFF`), recovery observations (`#59C7B0`), hydration (`#55B8E8`), positive (`#64C98A`), warning (`#E9B65D`), and error (`#EF6666`). See [docs/revo-human-design.md](docs/revo-human-design.md).
 
-## Build & Test
+## Health Connect Integration
 
-### Prerequisites
-- JDK 21 (`JAVA_HOME` configured)
-- Android SDK (`cmdline-tools`, `platforms;android-35`, `build-tools;35.0.0`, `platform-tools`) referenced in `local.properties` (git-ignored)
-- Included Gradle Wrapper 8.13 (`./gradlew.bat` / `./gradlew`)
+Full setup, reconciliation rules, supported record types, database tables, and limitations are documented in [docs/health-connect.md](docs/health-connect.md).
 
-### Commands
+- Health Connect may not expose every metric shown in Samsung Health or Google Fit (for example, brief unlogged walking bouts are not written as `ExerciseSessionRecord` entries).
+- `ActivityIntensityRecord` requires `connect-client 1.2.0-alpha+` and newer platform APIs; on `compileSdk = 35` / `connect-client:1.1.0-alpha11`, REVO uses `ExerciseSessionRecord` + `ExerciseSessionRecord.EXERCISE_DURATION_TOTAL`.
+
+## Human Atlas & Exercise Media
+
+- Front and back vector anatomy is derived from [**MuscleMap**](https://github.com/melihcolpan/MuscleMap) by Melih Colpan (**MIT License**; see [NOTICE.md](NOTICE.md)).
+- Proprietary **Gym visual** illustrations/animations from `openGym` are **strictly excluded**. Exercises without a separately verified open-license animation honestly display MuscleMap highlights, text cues, and optional user-attached local photos/videos via Android SAF. See [docs/exercise-media.md](docs/exercise-media.md).
+
+## Privacy & Offline Architecture
+
+See [PRIVACY.md](PRIVACY.md) for the complete privacy policy. Key guarantees:
+- No account, login, remote backend, analytics SDK, or ad SDK.
+- Default `foss` flavor includes **zero `INTERNET` permission** and `android:allowBackup="false"`.
+- REVO is a fitness and wellness app, not a medical diagnostic tool.
+
+## Technology Stack & Architecture
+
+- **Languages & UI:** Kotlin `2.1.21`, Jetpack Compose (BOM `2025.04.01`), Material 3
+- **Persistence:** Room `2.7.1` (non-destructive v3 schema), DataStore Preferences `1.1.4`
+- **Background & Sensors:** WorkManager `2.10.1`, Android `Sensor.TYPE_STEP_COUNTER`
+- **Health Sync:** AndroidX Health Connect Client `1.1.0-alpha11`
+- **Serialization & Testing:** `kotlinx.serialization`, Coroutines, JUnit 4 (`:core:test`, `:app:testFossDebugUnitTest`)
+- **Build:** AGP `8.9.1`, Gradle `8.13`, JDK `21`, `minSdk = 26`, `compileSdk = 35`, `targetSdk = 35`
+
+```mermaid
+flowchart LR
+    S["TYPE_STEP_COUNTER"] --> SM["StepSyncManager / Worker"]
+    HC["Health Connect SDK"] --> HSC["HealthSyncCoordinator"]
+    SM --> DB["Room v3 (step_*, gym_*, hc_*)"]
+    HSC --> DB
+    DS["DataStore Preferences"] --> VM["TrackerViewModel"]
+    DB --> CORE[":core Reconciliation & Domain"]
+    CORE --> VM
+    VM --> UI["REVO Human Compose UI (5 Tabs)"]
+```
+
+## Installation & Build from Source
 
 ```powershell
-# Pure Kotlin domain tests (:core)
-.\gradlew.bat :core:test --no-daemon
+# Prerequisites: JDK 21, Android SDK (platform 35, build-tools 35.0.0)
+git clone https://github.com/dhairyakumar018/REVO.git
+cd REVO
 
-# Full verification: core tests, Android unit tests, and FOSS debug APK
+# Run all unit tests and build the FOSS debug APK
 .\gradlew.bat :core:test :app:testFossDebugUnitTest :app:assembleFossDebug --no-daemon
 
-# Install debug APK on an attached device/emulator
+# Optional: install on an attached Android device or emulator
 adb install -r app\build\outputs\apk\foss\debug\app-foss-debug.apk
 ```
 
-### Verified Test Suite (`76` tests, `0` failures, `0` errors)
+Latest verified suite: **`98/98` passing** (`0` failures, `0` errors across `26` JUnit XML suites).
 
-| Test Suite | Tests | Status |
-|---|---:|---|
-| `core: OneRmCalculatorTest` | 7 | PASS |
-| `core: ProgressionEngineTest` | 6 | PASS |
-| `core: StepBaselineReducerTest` | 6 | PASS |
-| `core: StepCounterEngineTest` | 5 | PASS |
-| `core: BackupCodecTest` | 5 | PASS |
-| `core: StepReconciliationEngineTest` | 5 | PASS |
-| `core: PersonalRecordsTest` | 4 | PASS |
-| `core: PlateCalculatorTest` | 4 | PASS |
-| `core: StepMetricsAndReportsTest` | 4 | PASS |
-| `core: HealthSyncPolicyTest` | 3 | PASS |
-| `core: MuscleRecoveryTest` | 3 | PASS |
-| `core: WeeklyActivityReportTest` | 3 | PASS |
-| `core: BodyweightAnalyticsTest` | 3 | PASS |
-| `core: DailyActivityCalculatorTest` | 3 | PASS |
-| `core: HealthBackupRoundTripTest` | 2 | PASS |
-| `core: StepAchievementsTest` | 2 | PASS |
-| `core: WorkoutStreakTest` | 2 | PASS |
-| `core: BackupPreviewTest` | 2 | PASS |
-| `core: ActiveWorkoutDraftTest` | 1 | PASS |
-| `core: HomeLayoutCodecTest` | 1 | PASS |
-| `app: AppDomainIntegrationTest` | 3 | PASS |
-| `app: ActivityHeartRingsGeometryTest` | 1 | PASS |
-| `app: ThemeModeTest` | 1 | PASS |
+## Permissions
 
----
+- `ACTIVITY_RECOGNITION` — optional runtime permission (API 29+) for automatic hardware step counting.
+- `RECEIVE_BOOT_COMPLETED` — resets step baseline and reschedules `WorkManager` after reboot.
+- `android.permission.health.READ_*` — read-only Health Connect permissions requested **only** when you connect and enable categories (including opt-in `READ_HEALTH_DATA_HISTORY`).
+- **Not requested in `foss`:** `INTERNET`, `ACCESS_NETWORK_STATE`, `POST_NOTIFICATIONS`, `FOREGROUND_SERVICE_HEALTH`.
 
-## Honest Limitations & Truthful Metrics
+## Roadmap
 
-- **No device/emulator runtime test yet:** Real-world `TYPE_STEP_COUNTER` accuracy, `WorkManager` timing under Doze/OEM battery savers, widgets, SAF pickers, and Compose layout rendering have not yet been verified on physical hardware or an emulator.
-- **No synthetic step claims:** `FakeStepSensor` tests verify delta/reboot/aggregation math only — not physical step-counting accuracy.
-- **Estimates & unavailable metrics:**
-  - **Active time** counts **logged workout session durations only**; passive walking duration is not measured.
-  - **Activity calories** (`steps * weightKg * 0.0005`) and **distance** (`steps * heightCm * 0.415 / 100_000`) are approximate step-based heuristics, explicitly labeled `est.`.
-  - **Total calories** (including resting/BMR energy) is shown honestly as `Unavailable` — no BMR or heart-rate sensor data is tracked.
-- **Low-energy background sync trade-offs (without a foreground service):**
-  - `WorkManager` enforces a 15-minute minimum period and may be delayed by Doze or aggressive OEM task killers (opening the app catches up immediately from the hardware counter).
-  - Because `TYPE_STEP_COUNTER` exposes only cumulative steps since boot, background deltas are credited to the sync hour rather than exact walk timestamps.
-  - Steps walked across midnight are credited to the day when the sync runs.
-  - Steps walked between the last sync and a device reboot are lost when the hardware counter resets.
-  - On some devices, `TYPE_STEP_COUNTER` emits only on the next step; `StepSyncWorker` times out after 4 s to preserve battery.
-- **Upgrading from the earliest prototype APK:** That early build seeded synthetic sample history. Upgrades automatically purge tagged sample workouts/bodyweight/unused default routines, and clearing app data once removes any legacy sample step rows.
-- **Exercise photo/video media:** `openGym`'s photographic stills/animations are **not** bundled because they are proprietary Gym visual assets excluded from AGPL-3.0. REVO ships original offline vector form diagrams and lets you attach your own local photos/videos.
-- **Known minor item:** `TrackerViewModel` initializes `todayIso` once per instance creation.
+### Available Now
+- REVO Human design system (dark/light/system), 5-tab navigation, Human Atlas (17 regions), Exercise Detail, Smart Workout Builder, Tools suite, Health Connect integration, hybrid step & Active Time reconciliation, local backup/restore, home-screen step widgets.
 
----
+### Planned / In Development
+- Physical-device verification & real `docs/screenshots/` captures.
+- Drop-sets, supersets, exercise drag-reorder, and local workout share-card image export in Active Workout.
+- 16-week consistency heatmap directly integrated into `Insights` overview & workout-time breakdown enhancements.
+- Downloadable, license-verified open-source animated exercise media packs (hosted externally).
+- Signed release builds & F-Droid reproducible-build packaging.
 
-## Contributing & Open Source
+### Research / Experimental
+- Upgrading to `compileSdk = 36` + `connect-client 1.2.x` to evaluate `ActivityIntensityRecord`.
+- Optional companion wearable integrations.
 
-Contributions are welcome! Please read:
-- [CONTRIBUTING.md](CONTRIBUTING.md) — setup, FOSS rules, and pull request workflow
-- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — community guidelines
-- [SECURITY.md](SECURITY.md) — privacy model and private vulnerability reporting
-- [CHANGELOG.md](CHANGELOG.md) — release history and known limitations
+## Contributing
 
-### F-Droid Readiness Notes
-- `dependenciesInfo { includeInApk = false; includeInBundle = false }` is already configured in [app/build.gradle.kts](app/build.gradle.kts).
-- The default `foss` flavor contains zero Google Play Services, zero `INTERNET` permission, and only clean-room AGPL-3.0-or-later code/assets.
-- Release signing and reproducible-build verification are not yet configured for a formal F-Droid submission (currently alpha debug builds only).
+Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), and [SECURITY.md](SECURITY.md).
 
----
+## Asset Attribution
 
-## License & Attribution
+- **MuscleMap** — Melih Colpan (`MIT License`, anatomical vector geometry; full text in [NOTICE.md](NOTICE.md)).
+- **openGym** — Duarte Santos (`AGPL-3.0-or-later`, read-only architectural reference; Gym visual media strictly excluded).
+- **Stepsy** — nvllz (`GPL-3.0-or-later`, read-only behavioral reference; forked from Motionmate by 0xf4b1).
 
-REVO is original clean-room code licensed under **GNU AGPL-3.0-or-later** — see [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
+## License & Developer
 
-Referenced read-only for architecture, calculation, and UX inspiration (no upstream source files copied verbatim):
-- **[openGym](https://github.com/DuarteSantos8/openGym)** — Duarte Santos (`AGPL-3.0-or-later`). Note: openGym's Section 7 App Store/Play Store exception does **not** apply to forks or derivative apps. Exercise media (`catalogue/media/`) is © Aliaksandr Makatserchyk / Gym visual and is strictly **excluded**.
-- **[Stepsy](https://github.com/nvllz/stepsy)** — nvllz (`GPL-3.0-or-later`), forked from **[Motionmate](https://github.com/0xf4b1/motionmate)** by 0xf4b1.
-- **Play Services:** Not bundled in the default `foss` build (`app/src/full/` holds only a no-op seam).
+Licensed under **GNU AGPL-3.0-or-later** — see [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).  
+Developed by **Dhairya Kumar** — <https://github.com/dhairyakumar018/REVO>

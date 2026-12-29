@@ -2,6 +2,35 @@
 
 All notable changes to **REVO** (formerly Physical Tracker / FORMA / Kintempo) are documented here following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased] — Candidate `0.2.0-alpha.1`
+
+### Added
+- **REVO Human design system**: deep navy/graphite dark palette (`#10151D` / `#1B2430` / `#24303D`), ember-orange signature accent (`#FF7849`), semantic data colors, designed light mode (`#F3F5F7` / `#FFFFFF` / `#C64B24`), `revo.` wordmark, adaptive/monochrome launcher icons, spacing/radius tokens, and `Reduced motion` setting.
+- **5-destination navigation**: `Today · Plan · Train · Body · Insights` replacing the oversized center floating Play button, with Settings accessible from primary screen headers.
+- **Human Atlas (`Body` screen)**: interactive front and back muscle map derived from **MuscleMap (MIT License, Copyright (c) 2026 Melih Colpan)** covering 17 muscle regions, `Today / 7d / 30d` logged training distribution, accessible list-based muscle selector, Muscle Detail bottom sheet, and real body measurements.
+- **Optional Android Health Connect integration** (`connect-client:1.1.0-alpha11`): 7 modular data categories (sensitive categories default OFF), paginated 30-day historical imports, automatic non-blocking foreground sync (15-min freshness, 30s debounce, single-flight mutex), incremental change-token updates, and two-option disconnect (keep or delete imported records).
+- **Hybrid step reconciliation (`StepReconciliationEngine`)**: interval-level deduplication with conservative daily-max fallback when timestamps are missing.
+- **Active Time synchronization & reconciliation (`ActiveTimeReconciler`)**: aggregates `ExerciseSessionRecord.EXERCISE_DURATION_TOTAL` (pause-aware), clips midnight-crossing sessions across local calendar days, merges overlapping local and imported intervals via union (e.g. `30m walk + 45m REVO gym + 45m imported duplicate = 75m`), clears stale aggregates on deletion, and displays `—` honestly when no timed records exist.
+- **Dedicated `ExerciseDetailScreen`** with MuscleMap primary/secondary highlights, lifecycle-aware user-attached local photo/video playback, execution cues, estimated 1RM trend, and exercise alternatives.
+- **Local rule-based `SmartWorkoutBuilder`** inside `Plan`, search aliases (`RDL`, `OHP`, `BP`, etc.) via `ExerciseSearch`, **Onboarding** (auto-skipped for existing users), **Tools** suite (plate calc, warm-up sets, `%1RM` table, stopwatch, interval timer), **Tracking diagnostics**, **Exercise media & credits** screen, and `ExerciseMediaManifest`.
+- Comprehensive documentation: `PRIVACY.md`, `docs/health-connect.md`, `docs/exercise-media.md`, `docs/revo-human-design.md`, and exercise issue templates.
+
+### Changed
+- `Today` dashboard replaces oversized heart rings with a compact **Daily Movement** performance card (step count hero + 20-segment goal track) plus a tappable Front/Back **Human Overview** and optional **Health Connect** snapshot.
+- `Settings` reorganized into Appearance, Activity, Training, Health Connect, Exercise media, Data & privacy, and About REVO.
+- Room database upgraded non-destructively to **v3** (`MIGRATION_2_3`) adding segregated `hc_*` tables (`hc_records`, `hc_workouts`, `hc_step_days`, `hc_step_intervals`, `hc_sync_checkpoints`).
+- Unit test suite expanded from `59` to **`98` passing JVM tests** (`0` failures, `0` errors).
+
+### Fixed
+- **Active Time Health Connect sync**: previously counted only local `gym_workouts`, ignored `hc_workouts` and `EXERCISE_DURATION_TOTAL`, and did not split midnight-crossing sessions across days.
+- Resolved `Today` card `Active time` provenance readout and added an inline methodology tooltip (`Active time ⓘ`).
+- Fixed `ActivityHeartRings` stroke spacing using SDF level-set geometry.
+- Updated `WeeklyActivityReport` to share reconciled `ActiveTimeDayResult` values with `Today`.
+
+### Security
+- Added `.env`, `*.pem`, `*.p12`, `*.log`, `*.bak`, and `*.db*` exclusions to `.gitignore`.
+- Documented `PRIVACY.md`, `allowBackup="false"`, read-only Health Connect permissions, and excluded proprietary Gym visual assets.
+
 ## [0.1.0-alpha.1] - 2026-12-30
 
 Initial public open-source alpha release (**debug build; not yet verified on physical Android hardware**).
@@ -22,4 +51,4 @@ Initial public open-source alpha release (**debug build; not yet verified on phy
 ### Known Limitations
 - Not yet runtime-tested on a physical Android device or emulator (`FakeStepSensor` tests verify math only, not hardware accuracy).
 - `WorkManager` 15-min periodic sync is subject to Doze and OEM battery policies.
-- `TrackerViewModel` caches `todayIso` once per ViewModel instance creation.
+- `ActivityIntensityRecord` is unavailable on `compileSdk = 35` / `connect-client:1.1.0-alpha11`.

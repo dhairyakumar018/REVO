@@ -7,6 +7,15 @@ local.properties
 *.aab
 *.keystore
 *.jks
+*.p12
+*.pem
+.env
+.env.*
+*.log
+*.bak
+*.db
+*.db-wal
+*.db-shm
 .idea/
 *.iml
 captures/

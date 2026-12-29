@@ -1,0 +1,34 @@
+name: Exercise media contribution
+description: Propose openly licensed images, vector art, or animations for REVO
+title: "[Media] "
+labels: ["media", "licensing"]
+body:
+  - type: input
+    id: exercise_ids
+    attributes:
+      label: Target exercise(s)
+      placeholder: e.g. pt-squat-bar
+    validations:
+      required: true
+  - type: input
+    id: source_url
+    attributes:
+      label: Original source URL & author
+    validations:
+      required: true
+  - type: input
+    id: license
+    attributes:
+      label: Verified license (SPDX)
+      placeholder: e.g. CC-BY-SA-4.0, MIT, CC0-1.0
+    validations:
+      required: true
+  - type: checkboxes
+    id: rights
+    attributes:
+      label: Licensing verification
+      options:
+        - label: Allows redistribution and offline bundling inside an AGPL-3.0-or-later Android APK.
+          required: true
+        - label: Not sourced from Gym visual or other proprietary/scraped libraries.
+          required: true
