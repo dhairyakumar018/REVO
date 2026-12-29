@@ -78,6 +78,7 @@ fun TodayScreen(
     onResumeDraft: () -> Unit,
     onDiscardDraft: () -> Unit,
     onOpenStepsStats: () -> Unit,
+    onOpenOverviewStats: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val c = TrackerTheme.colors
@@ -407,7 +408,7 @@ fun TodayScreen(
             val selectedBarIdx = weekStrip.indexOfFirst { it.date == selectedDate }
             val selectedBarPair = weekBars.getOrNull(selectedBarIdx)
 
-            CardShell(padding = 16.dp) {
+            CardShell(padding = 16.dp, onClick = onOpenStepsStats) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -499,7 +500,7 @@ fun TodayScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                CardShell(modifier = Modifier.weight(1f), padding = 16.dp) {
+                CardShell(modifier = Modifier.weight(1f), padding = 16.dp, onClick = onOpenOverviewStats) {
                     Text("Gym streak", style = MaterialTheme.typography.bodyMedium, color = c.labelSecondary)
                     Spacer(Modifier.height(6.dp))
                     Text(
@@ -513,7 +514,7 @@ fun TodayScreen(
                         color = c.labelMuted
                     )
                 }
-                CardShell(modifier = Modifier.weight(1f), padding = 16.dp) {
+                CardShell(modifier = Modifier.weight(1f), padding = 16.dp, onClick = onOpenStepsStats) {
                     Text("Step streak", style = MaterialTheme.typography.bodyMedium, color = c.labelSecondary)
                     Spacer(Modifier.height(6.dp))
                     Text(

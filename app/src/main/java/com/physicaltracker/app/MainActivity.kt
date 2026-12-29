@@ -4,6 +4,7 @@ import android.Manifest
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -59,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.physicaltracker.app.ui.TrackerViewModel
+import com.physicaltracker.app.ui.components.AppLaunchSplash
 import com.physicaltracker.app.ui.screens.ActiveWorkoutScreen
 import com.physicaltracker.app.ui.screens.ExercisesScreen
 import com.physicaltracker.app.ui.screens.PlanScreen
@@ -93,7 +95,15 @@ private fun PhysicalTrackerRoot(vm: TrackerViewModel = viewModel()) {
     var currentTab by remember { mutableStateOf(RootTab.TODAY) }
     var statsInitialTab by remember { mutableStateOf(0) }
     var showSettings by remember { mutableStateOf(false) }
+    var showLaunchSplash by remember { mutableStateOf(true) }
     val snackbarHostState = remember { SnackbarHostState() }
+
+    BackHandler(enabled = showSettings && state.activeWorkout == null) {
+        showSettings = false
+    }
+    BackHandler(enabled = !showSettings && state.activeWorkout == null && currentTab != RootTab.TODAY) {
+        currentTab = RootTab.TODAY
+    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -161,6 +171,7 @@ private fun PhysicalTrackerRoot(vm: TrackerViewModel = viewModel()) {
         val c = TrackerTheme.colors
         val activeWorkout = state.activeWorkout
 
+        Box(modifier = Modifier.fillMaxSize()) {
         when {
             activeWorkout != null -> {
                 ActiveWorkoutScreen(
@@ -183,6 +194,7 @@ private fun PhysicalTrackerRoot(vm: TrackerViewModel = viewModel()) {
                     onToggleRestPause = vm::toggleRestPause,
                     onSkipRest = vm::skipRestTimer,
                     onFinish = vm::finishActiveWorkout,
+                    onSuspendToDraft = vm::suspendWorkoutToDraft,
                     onDiscard = vm::discardActiveWorkout
                 )
             }
@@ -204,10 +216,10 @@ private fun PhysicalTrackerRoot(vm: TrackerViewModel = viewModel()) {
                     onOneRmFormula = vm::setOneRmFormula,
                     onFreezeRule = vm::setFreezeRule,
                     onAccentKey = vm::setAccentKey,
-                    onExportJson = { exportJsonLauncher.launch("forma-${LocalDate.now()}.json") },
-                    onExportWorkoutsCsv = { exportWorkoutsCsvLauncher.launch("forma-workouts-${LocalDate.now()}.csv") },
-                    onExportBodyweightCsv = { exportBodyweightCsvLauncher.launch("forma-bodyweight-${LocalDate.now()}.csv") },
-                    onExportStepsCsv = { exportStepsCsvLauncher.launch("forma-steps-${LocalDate.now()}.csv") },
+                    onExportJson = { exportJsonLauncher.launch("kintempo-${LocalDate.now()}.json") },
+                    onExportWorkoutsCsv = { exportWorkoutsCsvLauncher.launch("kintempo-workouts-${LocalDate.now()}.csv") },
+                    onExportBodyweightCsv = { exportBodyweightCsvLauncher.launch("kintempo-bodyweight-${LocalDate.now()}.csv") },
+                    onExportStepsCsv = { exportStepsCsvLauncher.launch("kintempo-steps-${LocalDate.now()}.csv") },
                     onImportFile = { importLauncher.launch(arrayOf("application/json", "text/csv", "*/*")) },
                     onConfirmRestore = vm::confirmPendingRestore,
                     onCancelRestore = vm::cancelPendingRestore
@@ -236,6 +248,10 @@ private fun PhysicalTrackerRoot(vm: TrackerViewModel = viewModel()) {
                             onDiscardDraft = vm::discardSavedDraft,
                             onOpenStepsStats = {
                                 statsInitialTab = 1
+                                currentTab = RootTab.STATS
+                            },
+                            onOpenOverviewStats = {
+                                statsInitialTab = 0
                                 currentTab = RootTab.STATS
                             }
                         )
@@ -323,6 +339,11 @@ private fun PhysicalTrackerRoot(vm: TrackerViewModel = viewModel()) {
                     }
                 }
             }
+        }
+        AppLaunchSplash(
+            visible = showLaunchSplash,
+            onFinished = { showLaunchSplash = false }
+        )
         }
     }
 }

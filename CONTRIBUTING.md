@@ -1,6 +1,6 @@
-# Contributing to FORMA
+# Contributing to Kintempo
 
-Thanks for helping improve **FORMA**! Contributions — bug reports, translations, accessibility improvements, tests, and pull requests — are welcome.
+Thanks for helping improve **Kintempo**! Contributions — bug reports, translations, accessibility improvements, tests, and pull requests — are welcome.
 
 ## Project Principles
 

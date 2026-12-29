@@ -433,6 +433,13 @@ class TrackerViewModel(application: Application) : AndroidViewModel(application)
         setActiveAndPersist(null)
     }
 
+    /** Minimizes the active workout while preserving the local draft so the user can resume from Today. */
+    fun suspendWorkoutToDraft() {
+        skipRestTimer()
+        _activeWorkout.value = null
+        _statusBanner.value = "Workout saved as draft — resume anytime from Today"
+    }
+
     fun deleteWorkout(id: String) = viewModelScope.launch(Dispatchers.IO) {
         gymDao.deleteWorkout(id)
     }

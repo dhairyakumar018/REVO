@@ -36,7 +36,7 @@ jobs:
       - name: Upload FOSS debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: forma-foss-debug-apk
+          name: kintempo-foss-debug-apk
           path: app/build/outputs/apk/foss/debug/app-foss-debug.apk
           retention-days: 14
 

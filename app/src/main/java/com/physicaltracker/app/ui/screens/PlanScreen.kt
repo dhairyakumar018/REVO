@@ -303,6 +303,10 @@ fun PlanScreen(
                             editingDay = null
                         }) { Text(routine.name, color = c.accentText) }
                     }
+                    TextButton(onClick = {
+                        editingDay = null
+                        creatingRoutine = true
+                    }) { Text("+ New routine", color = c.accentText) }
                 }
             },
             confirmButton = {},

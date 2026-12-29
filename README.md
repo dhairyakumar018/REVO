@@ -1,9 +1,9 @@
 <div align="center">
-  <img src="docs/assets/banner.svg" alt="FORMA banner — offline-first Android activity and workout tracker" width="100%" />
+  <img src="docs/assets/banner.svg" alt="Kintempo banner — offline-first Android activity and workout tracker" width="100%" />
 
   <p>
-    <a href="https://github.com/dhairyakumar018/FORMA/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/dhairyakumar018/FORMA/ci.yml?branch=main&style=flat-square&labelColor=0B0D11&label=CI" alt="CI status" /></a>
-    <a href="https://github.com/dhairyakumar018/FORMA/releases"><img src="https://img.shields.io/github/v/release/dhairyakumar018/FORMA?include_prereleases&style=flat-square&labelColor=0B0D11" alt="Latest release" /></a>
+    <a href="https://github.com/dhairyakumar018/Kintempo/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/dhairyakumar018/Kintempo/ci.yml?branch=main&style=flat-square&labelColor=0B0D11&label=CI" alt="CI status" /></a>
+    <a href="https://github.com/dhairyakumar018/Kintempo/releases"><img src="https://img.shields.io/github/v/release/dhairyakumar018/Kintempo?include_prereleases&style=flat-square&labelColor=0B0D11" alt="Latest release" /></a>
     <img src="https://img.shields.io/badge/platform-Android%208.0%2B%20(API%2026--35)-A3E635?style=flat-square&labelColor=0B0D11" alt="Android 8.0+" />
     <img src="https://img.shields.io/badge/stack-Kotlin%20%2B%20Jetpack%20Compose-38BDF8?style=flat-square&labelColor=0B0D11" alt="Kotlin and Jetpack Compose" />
     <img src="https://img.shields.io/badge/network-Offline--Only%20(FOSS)-2EE67D?style=flat-square&labelColor=0B0D11" alt="Offline-Only FOSS" />
@@ -12,7 +12,7 @@
   </p>
 
   <p>
-    <strong>FORMA</strong> is a single, offline-first native Android app combining daily step tracking and strength workout logging — no accounts, no cloud sync, no ads, no ongoing tracking notification.
+    <strong>Kintempo</strong> is a single, offline-first native Android app combining daily step tracking and strength workout logging — no accounts, no cloud sync, no ads, no ongoing tracking notification.
   </p>
 </div>
 
@@ -20,7 +20,7 @@
 
 ## Highlights
 
-- **Dark, Light & System Theme Modes** — Defaults to matte OLED `#000000` with acid-lime `#A3E635` (plus 4 extra accent presets), with selectable **Light** and **System** modes and contrast-adjusted accent text/icons.
+- **Dark, Light & System Theme Modes + Launch Animation** — Defaults to matte OLED `#000000` with acid-lime `#A3E635` (plus 4 extra accent presets), selectable **Light** and **System** modes with contrast-adjusted accent text/icons, a skippable heart-ring app-open animation, proper system Back navigation, and a workout close confirmation dialog (`Save draft` / `Discard` / `Keep going`).
 - **Triple Nested Heart-Shaped Activity Rings** — Inspired by modern minimalist health dashboards:
   - **Outer ring (Emerald `#2EE67D`):** Steps from the hardware `TYPE_STEP_COUNTER` vs. your daily step goal.
   - **Middle ring (Sky Cyan `#38BDF8`):** Active time from **real logged workout durations only** vs. your active-minute goal.
@@ -43,7 +43,7 @@
 ## Architecture
 
 <div align="center">
-  <img src="docs/assets/architecture.svg" alt="FORMA two-module architecture diagram" width="100%" />
+  <img src="docs/assets/architecture.svg" alt="Kintempo two-module architecture diagram" width="100%" />
 </div>
 
 | Module | Responsibility |
@@ -82,7 +82,7 @@ adb exec-out screencap -p > docs\screenshots\exercises.png
 | `INTERNET` / `ACCESS_NETWORK_STATE` | **No** | Offline-by-design |
 | `POST_NOTIFICATIONS` | **No** | No ongoing tracking notification or notification prompt |
 | `FOREGROUND_SERVICE_HEALTH` | **No** | No app foreground service |
-| `WAKE_LOCK` / `FOREGROUND_SERVICE` | Transitive (`androidx.work`) | Pulled in by AndroidX `WorkManager` (`SystemForegroundService`); FORMA never starts a foreground service or posts a notification |
+| `WAKE_LOCK` / `FOREGROUND_SERVICE` | Transitive (`androidx.work`) | Pulled in by AndroidX `WorkManager` (`SystemForegroundService`); Kintempo never starts a foreground service or posts a notification |
 
 ---
 
@@ -145,7 +145,7 @@ adb install -r app\build\outputs\apk\foss\debug\app-foss-debug.apk
   - Steps walked between the last sync and a device reboot are lost when the hardware counter resets.
   - On some devices, `TYPE_STEP_COUNTER` emits only on the next step; `StepSyncWorker` times out after 4 s to preserve battery.
 - **Upgrading from the earliest prototype APK:** That early build seeded synthetic sample history. Upgrades automatically purge tagged sample workouts/bodyweight/unused default routines, and clearing app data once removes any legacy sample step rows.
-- **Exercise photo/video media:** `openGym`'s photographic stills/animations are **not** bundled because they are proprietary Gym visual assets excluded from AGPL-3.0. FORMA ships original offline vector form diagrams and lets you attach your own local photos/videos.
+- **Exercise photo/video media:** `openGym`'s photographic stills/animations are **not** bundled because they are proprietary Gym visual assets excluded from AGPL-3.0. Kintempo ships original offline vector form diagrams and lets you attach your own local photos/videos.
 - **Known minor item:** `TrackerViewModel` initializes `todayIso` once per instance creation.
 
 ---
@@ -167,7 +167,7 @@ Contributions are welcome! Please read:
 
 ## License & Attribution
 
-FORMA is original clean-room code licensed under **GNU AGPL-3.0-or-later** — see [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
+Kintempo is original clean-room code licensed under **GNU AGPL-3.0-or-later** — see [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
 
 Referenced read-only for architecture, calculation, and UX inspiration (no upstream source files copied verbatim):
 - **[openGym](https://github.com/DuarteSantos8/openGym)** — Duarte Santos (`AGPL-3.0-or-later`). Note: openGym's Section 7 App Store/Play Store exception does **not** apply to forks or derivative apps. Exercise media (`catalogue/media/`) is © Aliaksandr Makatserchyk / Gym visual and is strictly **excluded**.

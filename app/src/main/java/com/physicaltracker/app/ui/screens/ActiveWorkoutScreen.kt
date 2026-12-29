@@ -1,5 +1,6 @@
 package com.physicaltracker.app.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -89,11 +90,17 @@ fun ActiveWorkoutScreen(
     onToggleRestPause: () -> Unit,
     onSkipRest: () -> Unit,
     onFinish: () -> Unit,
+    onSuspendToDraft: () -> Unit,
     onDiscard: () -> Unit
 ) {
     val c = TrackerTheme.colors
     var showPicker by remember { mutableStateOf(false) }
     var showPlates by remember { mutableStateOf(false) }
+    var showCloseConfirm by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = !showPicker && !showPlates && !showCloseConfirm) {
+        showCloseConfirm = true
+    }
 
     // Keep screen awake on the gym floor while an active workout is open
     val view = LocalView.current
@@ -126,7 +133,7 @@ fun ActiveWorkoutScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onDiscard, modifier = Modifier.size(40.dp).clip(CircleShape).background(c.surface)) {
+            IconButton(onClick = { showCloseConfirm = true }, modifier = Modifier.size(40.dp).clip(CircleShape).background(c.surface)) {
                 Icon(Icons.Rounded.Close, contentDescription = "Close workout", tint = c.label)
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -498,6 +505,40 @@ fun ActiveWorkoutScreen(
             }
         )
         }
+    }
+
+    if (showCloseConfirm) {
+        AlertDialog(
+            onDismissRequest = { showCloseConfirm = false },
+            containerColor = c.surfaceRaised,
+            title = { Text("Leave workout?", color = c.label) },
+            text = {
+                Text(
+                    "Save your progress as a local draft to resume later from Today, or discard this session.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = c.labelSecondary
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showCloseConfirm = false
+                        onSuspendToDraft()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = c.onAccent),
+                    shape = CircleShape
+                ) { Text("Save draft") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        showCloseConfirm = false
+                        onDiscard()
+                    }) { Text("Discard", color = c.danger) }
+                    TextButton(onClick = { showCloseConfirm = false }) { Text("Keep going", color = c.labelSecondary) }
+                }
+            }
+        )
     }
 }
 
