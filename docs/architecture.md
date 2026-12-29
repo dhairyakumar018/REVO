@@ -27,7 +27,7 @@ flowchart LR
 
 ### `:app` (Android — Kotlin, Jetpack Compose, Material 3)
 - **Navigation (5 destinations):** `Today`, `Plan`, `Train`, `Body`, `Insights` (with `Settings`, `HealthConnect`, `Backup`, `Achievements`, `ExerciseDetail`, `Exercises`, `Tools`, `TrackingDiagnostics`, `MediaPacks`, and optional `Onboarding`).
-- **Database (Room v3 on `main`):** Strictly segregated tables for native workouts (`gym_*`), local hardware steps (`step_*`), and optional Health Connect imports (`hc_*`), connected via non-destructive migrations.
+- **Database (Room v4 on `main`):** Strictly segregated tables for native workouts & 5,656-exercise catalogue (`gym_*`, `exercise_collections`), local hardware steps (`step_*`), and optional Health Connect imports (`hc_*`), connected via non-destructive migrations (`1 → 2 → 3 → 4`).
 - **Background & sensors:** Foreground `ON_RESUME..ON_PAUSE` observation of `TYPE_STEP_COUNTER` plus periodic `WorkManager` sync (15-min platform minimum). Zero persistent tracking notifications and zero foreground service.
 - **Health Connect:** `HealthConnectManager`, `HealthRecordAdapters`, and single-flight `HealthSyncCoordinator` using change-token incremental updates and 30-day chunked historical imports.
 - **Home screen widgets:** `CompactStepWidgetProvider` and `RingStepWidgetProvider` reading cached local data.

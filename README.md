@@ -5,6 +5,7 @@
     <a href="https://github.com/dhairyakumar018/REVO/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/dhairyakumar018/REVO/ci.yml?branch=main&style=flat-square&labelColor=10151D&label=build" alt="Build status" /></a>
     <a href="https://github.com/dhairyakumar018/REVO/releases"><img src="https://img.shields.io/github/v/release/dhairyakumar018/REVO?include_prereleases&style=flat-square&labelColor=10151D&label=release" alt="Latest release" /></a>
     <img src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026)-FF7849?style=flat-square&labelColor=10151D" alt="Android 8.0+ (API 26)" />
+    <img src="https://img.shields.io/badge/Exercises-5%2C656%20offline-FF7849?style=flat-square&labelColor=10151D" alt="5,656 offline exercises" />
     <img src="https://img.shields.io/badge/Kotlin-2.1.21-8C9CFF?style=flat-square&labelColor=10151D" alt="Kotlin 2.1.21" />
     <img src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-59C7B0?style=flat-square&labelColor=10151D" alt="Jetpack Compose Material 3" />
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-8794A5?style=flat-square&labelColor=10151D" alt="AGPL-3.0 license" /></a>
@@ -65,13 +66,14 @@ REVO takes a quieter approach:
 - Active workout logging with keep-screen-awake, adjustable auto-start rest timer (`15–600s`), barbell plate calculator, live PR detection, and unfinished session recovery.
 - Browsable workout history, workout calendar, one-tap **Repeat workout**, and weekly streaks with freezes.
 
-### Exercise Library & Detail
-- Searchable exercise catalogue with aliases (`RDL`, `OHP`, `BP`, etc.), body part, equipment, and saved filters, plus custom exercise creation.
-- Dedicated **Exercise Detail** screen with anatomical MuscleMap highlights, execution cues, estimated 1RM progression chart, ranked exercise alternatives, and optional user-attached local photo/video playback (lifecycle-paused).
-- Proprietary third-party animations are strictly excluded; see [docs/exercise-media.md](docs/exercise-media.md).
+### Exercise Encyclopedia & Detail
+- **5,656 offline exercises** (`24` original REVO starter exercises + **`5,632` canonical openGym text exercises** imported at commit `1160bc003c7f568482331a089dcba18e6a472036`: `1,322` MIT ExerciseDB v1 + `4,310` AGPL-3.0-or-later openGym).
+- Search with aliases (`RDL`, `OHP`, `BSS`, etc.), body part / category / equipment / kit-profile / saved / custom / media filters, sorting (`Relevance`, `A–Z`, `Recent`, `Most used`), and **2–3 exercise side-by-side comparison**.
+- Dedicated **Exercise Detail** screen with **Overview · Technique · Muscles · Progress** tabs, **Technique journal** notes stored in Room, conservative **Progressive overload** suggestions, MuscleMap highlights, estimated 1RM trend, ranked alternatives, and optional user-attached local photo/video playback (lifecycle-paused).
+- Media quality selector (`Standard 180px`, `Plus 240px`, `HD 360px`) & storage management without upscaling. Proprietary third-party animations are strictly excluded; see [docs/exercise-media.md](docs/exercise-media.md) and [docs/catalogue-provenance.md](docs/catalogue-provenance.md).
 
 ### Human Atlas
-- Interactive front and back vector muscle maps (`Body` screen) derived from **MuscleMap (MIT)** covering 17 muscle regions.
+- Interactive front and back vector muscle maps (`Body` screen) derived from **MuscleMap (MIT)** covering **19 muscle regions** (including hip abductors and hip adductors, mapped from all openGym target labels).
 - Logged training distribution across `Today`, `7 days`, and `30 days` (`1.0` primary, `0.5` secondary sets — never framed as medical recovery, soreness, or injury risk).
 - Accessible list-based muscle explorer, Muscle Detail sheet, and real body measurements (local weigh-ins and Health Connect).
 
@@ -196,11 +198,12 @@ Requires **JDK 21** and the **Android SDK** (`platforms;android-35`, `build-tool
 - [x] Interactive front/back Human Atlas (MIT MuscleMap vector geometry)
 - [x] Custom routine builder, local Smart Workout Builder, rest timer, draft recovery, and offline Tools suite
 - [x] Local JSON/CSV backup and safe two-step restore
+- [x] Full 5,656-exercise offline encyclopedia (`1,322` MIT + `4,310` AGPL-3.0 + `24` REVO) with Room v4 migration
+- [x] Exercise comparison, technique journal, and conservative progressive overload suggestions
 
 ### In Progress / Pending Verification
 - [ ] Physical Android device verification and real `docs/screenshots/` captures
-- [ ] Expanded open-license exercise catalogue integration (awaiting final commit & device testing)
-- [ ] Exercise comparison, technique journal, and progressive overload suggestions
+- [ ] Full-text SQLite FTS4 search indexing & custom collection creation UI
 
 ### Planned
 - [ ] Drop-sets, supersets, and drag-reorder in Active Workout
@@ -223,7 +226,7 @@ Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CON
 - **[openGym](https://github.com/DuarteSantos8/openGym)** — Duarte Santos (`AGPL-3.0-or-later`). Architectural and UX reference; proprietary Gym visual media (`catalogue/media/`) is strictly **excluded**.
 - **[Stepsy](https://github.com/nvllz/stepsy)** — nvllz (`GPL-3.0-or-later`, forked from [Motionmate](https://github.com/0xf4b1/motionmate)). Behavioral reference for low-energy step counting.
 
-See [NOTICE.md](NOTICE.md) and [docs/exercise-media.md](docs/exercise-media.md) for complete notices.
+See [NOTICE.md](NOTICE.md), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), and [docs/exercise-media.md](docs/exercise-media.md) for complete notices.
 
 ---
 
