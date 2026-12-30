@@ -33,27 +33,26 @@ REVO **never** blindly sums local hardware steps and Health Connect steps (e.g.,
 2. **Conservative fallback:** When only daily totals exist without complete interval timestamps, REVO uses `max(local, external)` marked `RECONCILED` with `usedConservativeFallback = true`.
 3. **Truthful missing vs. zero:** Days without records are `null` (`UNAVAILABLE`), distinct from a confirmed `0` record.
 
-## Active Time Synchronization & Reconciliation (`ActiveTimeReconciler`)
-REVO uses the **same single-flight Health Connect pipeline** (`HealthSyncCoordinator`) to synchronize and reconcile Active Time from:
-1. **Local REVO timed workouts** (`gym_workouts`).
-2. **Health Connect `ExerciseSessionRecord` intervals** (`hc_workouts` — walking, running, cycling, swimming, gym, sports, etc.).
-3. **Health Connect `ExerciseSessionRecord.EXERCISE_DURATION_TOTAL` daily aggregates** (stored in `hc_records` with `recordType = AGG_EXERCISE_DURATION_TOTAL`, zero schema migration needed). This aggregate respects recorded pauses inside sessions.
+## Recorded active time
 
-Deduplication & accuracy rules:
-- Every interval is **clipped to each local calendar day** `[dayStartMs, dayEndMs)` so midnight-crossing sessions and timezone shifts split cleanly across dates.
-- Overlapping intervals across local and external sources are merged via **timestamp interval union** (e.g. Samsung Health walk 30m + REVO gym 45m + imported copy of gym 45m = **75m**, not 120m).
-- When a day has only Health Connect sessions and `EXERCISE_DURATION_TOTAL` is smaller than the wall-clock span, the pause-adjusted aggregate is preferred.
-- When `WORKOUTS` sessions are deleted during incremental sync, REVO refreshes a 30-day aggregate window and removes stale `AGG_EXERCISE_DURATION_TOTAL` rows so totals drop immediately.
-- **No fabricated Active Time:** Days with no timed workout or Health Connect exercise session return `null` (`—` / unavailable) — never estimated from step counts.
-- **No additional permission required:** Uses the existing `android.permission.health.READ_EXERCISE` permission under `Workouts`.
-- **SDK note (`ActivityIntensityRecord`):** REVO targets `compileSdk = 35` with `androidx.health.connect:connect-client:1.1.0-alpha11`, which includes `ExerciseSessionRecord.EXERCISE_DURATION_TOTAL` but does not include `ActivityIntensityRecord` (added in `connect-client 1.2.0-alpha+` / newer platform SDKs).
+Enable Activity and Workouts and request permissions again after updating. Exercise sessions use `READ_EXERCISE`. On Android 36 or Android 14 extension 16 and newer, Activity also requests `READ_ACTIVITY_INTENSITY`. The compile SDK 35 build resolves the [public Android record class](https://developer.android.com/reference/android/health/connect/datatypes/ActivityIntensityRecord) at runtime and reads it through the platform Health Connect manager.
+
+REVO splits intervals at local midnight and merges overlaps. Vigorous activity counts once. The exercise aggregate can reduce session time for pauses but cannot remove independently recorded movement. When only a duration is known, the larger duration is a conservative lower bound. Missing movement stays unavailable. Steps never imply minutes.
+
+## Distance and energy
+
+Health Connect daily aggregates use `DistanceRecord.DISTANCE_TOTAL` in metres and `ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL` in kcal. A measured zero is valid. Total energy includes resting energy and is never substituted. For older caches without daily totals REVO uses complete, non-overlapping raw intervals. It skips ambiguous partial overlaps, which may undercount. The local workout model stores time but has no measured distance or energy field. Step estimates apply independently to missing metrics. Weekly and monthly totals sum available days.
+
+Health Connect distance can include more than walking. Samsung's [Activity Summary](https://developer.samsung.com/health/data/api-reference/-shd/com.samsung.android.sdk.health.data.request/-data-type/-activity-summary-type/index.html) exposes separate daily totals. REVO does not use the Samsung SDK or assume identical definitions.
+
+The first foreground sync after upgrade backfills enabled metrics within the selected range and history access. Use All available history to refresh older changes. The existing maximum is ten years, or 30 days without extended history access. In a debug build, select a day and tap Recorded active time to inspect the private, in-memory report. Never attach that report to a public issue.
 
 ## Synchronization Lifecycle
 - **Foreground auto-sync:** Runs asynchronously (non-blocking) when returning to REVO (`ON_RESUME`) with a **15-minute freshness threshold**, **30-second debounce**, and single-flight mutex.
 - **Incremental sync:** Uses Health Connect change tokens (`UpsertionChange` / `DeletionChange`) with automatic 30-day catch-up recovery when a token expires.
 - **Zero continuous polling:** No foreground service, no persistent notification, no cloud backend.
 
-## Database Schema (Room v3, `MIGRATION_2_3`)
+## Database Schema (Room v4, `MIGRATION_2_3`)
 All imported data is strictly segregated from native `gym_*` and local `step_*` tables:
 - `hc_records` — generic imported health observations (indexed by `category+localDate`, `recordType+localDate`, `dataOrigin`).
 - `hc_workouts` — imported exercise sessions kept distinct from editable native `gym_workouts`.
