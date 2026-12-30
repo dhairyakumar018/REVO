@@ -133,7 +133,7 @@ object StepSyncManager {
             bootElapsedMs = res.newBaseline.lastBootElapsedMs,
             syncMs = nowMs
         )
-        WidgetUpdater.updateAll(appCtx, res.todaySteps, settings.dailyStepGoal)
+        WidgetUpdater.refresh(appCtx)
     }
 
     suspend fun syncOnceFromSensor(context: Context): Boolean {
@@ -198,7 +198,9 @@ class StepSyncWorker(
     override suspend fun doWork(): Result {
         // Always succeed so WorkManager respects low-energy 15-minute cadence instead of backoff-looping
         // on devices where a sensor event is not immediately emitted while stationary.
-        runCatching { StepSyncManager.syncOnceFromSensor(applicationContext) }
+        runCatching {
+            if (!StepSyncManager.syncOnceFromSensor(applicationContext)) WidgetUpdater.refresh(applicationContext)
+        }
         return Result.success()
     }
 }
