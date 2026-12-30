@@ -15,7 +15,7 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v5
-      - run: bash gradlew :app:assembleFossDebug
+      - run: bash gradlew :app:assembleFossDebug :app:assembleFossDebugAndroidTest
       - name: Enable hosted runner KVM access
         run: sudo setfacl -m "u:$USER:rw" /dev/kvm
       - uses: reactivecircus/android-emulator-runner@v2
@@ -27,6 +27,8 @@ jobs:
           script: |
             adb install app/build/outputs/apk/foss/debug/app-foss-debug.apk
             python3 scripts/capture_gallery.py
+            adb install app/build/outputs/apk/androidTest/foss/debug/app-foss-debug-androidTest.apk
+            adb shell am instrument -w com.physicaltracker.app.debug.test/com.physicaltracker.app.RevoSmokeRunner | grep 'REVO smoke passed'
       - uses: actions/upload-artifact@v7
         with:
           name: revo-gallery-for-review
