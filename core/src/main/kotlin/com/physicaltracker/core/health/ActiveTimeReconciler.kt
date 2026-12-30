@@ -13,7 +13,8 @@ data class ActivityInterval(
     val endMs: Long,
     val isLocal: Boolean,
     val origin: String,
-    val label: String = "Activity"
+    val label: String = "Activity",
+    val intensity: Boolean = false
 )
 
 data class ActiveTimeDayResult(
@@ -60,24 +61,28 @@ object ActiveTimeReconciler {
         aggregatedHcMinutesByDate.keys.forEach { k ->
             runCatching { LocalDate.parse(k) }.getOrNull()?.let(dates::add)
         }
-        localWorkouts.forEach { w ->
-            if (w.startMs > 0L && w.endMs > w.startMs) {
-                addSpannedDates(w.startMs, w.endMs, zoneId, dates)
-            }
+        val localByDay = mutableMapOf<LocalDate, MutableList<Workout>>()
+        val importedByDay = mutableMapOf<LocalDate, MutableList<ActivityInterval>>()
+        fun index(start: Long, end: Long, add: (LocalDate) -> Unit) {
+            if (start <= 0 || end <= start) return
+            val days = mutableSetOf<LocalDate>()
+            addSpannedDates(start, end, zoneId, days)
+            dates.addAll(days)
+            days.forEach(add)
         }
-        val uniqueImported = importedSessions.distinctBy { it.sourceId }
-        uniqueImported.forEach { s ->
-            if (s.startMs > 0L && s.endMs > s.startMs) {
-                addSpannedDates(s.startMs, s.endMs, zoneId, dates)
-            }
+        localWorkouts.forEach { w ->
+            index(w.startMs, w.endMs) { localByDay.getOrPut(it) { mutableListOf() }.add(w) }
+        }
+        importedSessions.distinctBy { it.sourceId }.forEach { interval ->
+            index(interval.startMs, interval.endMs) { importedByDay.getOrPut(it) { mutableListOf() }.add(interval) }
         }
 
         return dates.associate { d ->
             val key = d.toString()
             key to reconcileDate(
                 date = d,
-                localWorkouts = localWorkouts,
-                importedSessions = uniqueImported,
+                localWorkouts = localByDay[d].orEmpty(),
+                importedSessions = importedByDay[d].orEmpty(),
                 aggregatedHcMinutes = aggregatedHcMinutesByDate[key],
                 zoneId = zoneId
             )
@@ -103,6 +108,11 @@ object ActiveTimeReconciler {
         }
         val importedClipped = importedPairs.map { it.second }
 
+        // The exercise aggregate excludes pauses but covers neither intensity nor local intervals.
+        val sessions = importedPairs.filterNot { it.first.intensity }.map { it.second }
+        val movement = importedPairs.filter { it.first.intensity }.map { it.second }
+        val sessionMinutes = (unionDurationMs(sessions) / 60_000L).toInt()
+        val independentMinutes = (unionDurationMs(localClipped + movement) / 60_000L).toInt()
         val localUnionMs = unionDurationMs(localClipped)
         val importedUnionMs = unionDurationMs(importedClipped)
         val rawSumMs = localClipped.sumOf { it.second - it.first } + importedClipped.sumOf { it.second - it.first }
@@ -121,7 +131,11 @@ object ActiveTimeReconciler {
             }
         }
 
-        val validAgg = aggregatedHcMinutes?.takeIf { it >= 0 }
+        val validAgg = aggregatedHcMinutes?.takeIf { it in 0..((dayEndMs - dayStartMs) / 60_000L).toInt() }
+        val pauseGap = (sessionMinutes - (validAgg ?: sessionMinutes)).coerceAtLeast(0)
+        // No timestamps for an aggregate-only session. Use the larger lower bound.
+        val recorded = max(independentMinutes, unionMin - pauseGap)
+            .coerceAtLeast(if (sessions.isEmpty()) validAgg ?: 0 else 0)
 
         return when {
             localClipped.isEmpty() && importedClipped.isEmpty() && validAgg == null -> ActiveTimeDayResult(
@@ -150,7 +164,7 @@ object ActiveTimeReconciler {
 
             localClipped.isEmpty() && importedClipped.isNotEmpty() -> {
                 // Prefer Health Connect pause-adjusted EXERCISE_DURATION_TOTAL when it is smaller than wall-clock span
-                val finalMin = if (validAgg != null && validAgg < importedMin) validAgg else importedMin
+                val finalMin = recorded
                 val hasDistinctExternal = importedPairs.any { it.first.origin != "Health Connect" }
                 ActiveTimeDayResult(
                     date = date.toString(),
@@ -167,20 +181,19 @@ object ActiveTimeReconciler {
 
             localClipped.isNotEmpty() && importedClipped.isEmpty() -> ActiveTimeDayResult(
                 date = date.toString(),
-                minutes = localMin,
+                minutes = recorded,
                 localMinutes = localMin,
-                importedMinutes = 0,
+                importedMinutes = validAgg ?: 0,
                 aggregatedHcMinutes = validAgg,
                 overlapDeduplicatedMinutes = overlapDedupMin,
-                provenance = HealthRecordProvenance.LOCAL_REVO,
-                usedConservativeFallback = false,
+                provenance = if (validAgg == null) HealthRecordProvenance.LOCAL_REVO else HealthRecordProvenance.RECONCILED,
+                usedConservativeFallback = validAgg != null,
                 dataOrigins = origins
             )
 
             else -> {
                 // Both local & imported timed intervals exist: union prevents double-counting duplicates/overlaps.
-                val pauseGap = if (validAgg != null && importedMin > validAgg) importedMin - validAgg else 0
-                val finalMin = max(localMin, (unionMin - pauseGap).coerceAtLeast(0))
+                val finalMin = recorded
                 ActiveTimeDayResult(
                     date = date.toString(),
                     minutes = finalMin,
