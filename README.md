@@ -18,7 +18,7 @@
   <p><em>Your training. Your health. Your data.</em></p>
 
   <p>
-    <a href="https://github.com/dhairyakumar018/REVO/releases/download/v0.2.0-alpha.1/app-foss-debug.apk">Download 0.2.0 alpha APK</a> ·
+    <a href="https://github.com/dhairyakumar018/REVO/releases/download/v0.3.0-alpha.1/REVO-0.3.0-alpha.apk">Download 0.3.0 alpha APK</a> ·
     <a href="#features">Features</a> ·
     <a href="#health-connect">Health Connect</a> ·
     <a href="#build-from-source">Build</a> ·
@@ -36,7 +36,7 @@ REVO works offline without a fitness account or a companion app. In **Settings �
 - **Record activity** starts a walk, run, ride, indoor cardio session or other timer. Outdoor modes offer GPS, moving time, speed and pace. Pause for breaks.
 - **Insights** includes activity history and custom date ranges. Strength training, the Exercise Encyclopedia and Human Atlas work without sensor permissions.
 
-Hardware and Android background limits affect coverage. Automatic detection uses step cadence. It cannot reliably classify every journey. Read the [tracking guide](docs/activity-tracking.md), [calculations](docs/motion-engine.md) and [validation procedure](docs/testing.md). The older APK linked above predates Motion.
+Hardware and Android background limits affect coverage. Automatic detection uses step cadence. It cannot reliably classify every journey. Read the [tracking guide](docs/activity-tracking.md), [calculations](docs/motion-engine.md) and [validation procedure](docs/testing.md). If Android rejects an update, keep the installed app and its data. The [separate preview](https://github.com/dhairyakumar018/REVO/releases/download/v0.3.0-alpha.1/REVO-0.3.0-Preview.apk) uses independent storage and opens with a blank profile. Both APKs are debug builds.
 
 ## Explore REVO Human
 
@@ -52,7 +52,7 @@ Hardware and Android background limits affect coverage. Automatic detection uses
 
 *Today · Plan · Train · Human Atlas · Insights*
 
-Captured on an Android 15 emulator with an empty profile (0.2.0). Select a screen to see the full image.
+Captured on an Android 15 emulator with an empty profile (0.3.0). Select a screen to see the full image.
 
 ![REVO Human Atlas with front and back muscle highlights and three widget layout previews](docs/assets/revo-atlas-widgets.svg)
 
