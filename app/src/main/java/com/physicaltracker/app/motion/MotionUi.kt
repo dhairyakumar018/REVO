@@ -248,6 +248,30 @@ fun MotionSettings(state: TrackerUiState, health: () -> Unit) {
                 open = false
             }
         }) { Text("Save settings") }
+        if (s.hcConnected) {
+            Text("Preferred Health Connect source", style = MaterialTheme.typography.titleMedium)
+            Text("Use one app’s daily steps, distance and active calories when available. Other days use Health Connect totals. Exercise and intensity intervals remain separate.")
+            val choices = (state.hcDataOrigins + state.reconciledDaysByDate.values.flatMap { it.dataOrigins } +
+                s.preferredActivityOrigin).flatMap { it.split(",") }.map { it.trim() }
+                .filter { it.contains('.') && !it.contains(' ') }.distinct().sorted()
+            var syncing by remember { mutableStateOf(false) }
+            (listOf("") + choices).forEach { origin ->
+                FilterChip(selected = origin == s.preferredActivityOrigin, enabled = !syncing, onClick = {
+                    scope.launch {
+                        syncing = true
+                        try {
+                            PreferencesRepository(context.applicationContext).selectActivityOrigin(origin)
+                            com.physicaltracker.app.health.HealthSyncCoordinator.syncIncremental(context.applicationContext)
+                        } finally { syncing = false }
+                    }
+                }, label = { Text(when (origin) {
+                    "" -> "Health Connect priority"
+                    "com.sec.android.app.shealth" -> "Samsung Health"
+                    else -> origin
+                }) })
+            }
+            if (syncing) Text("Refreshing authorized days…")
+        }
         ExportWorkouts()
         TextButton(onClick = { open=false; health() }) { Text("Optional Health Connect") }
     }
