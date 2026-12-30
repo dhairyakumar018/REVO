@@ -1,0 +1,5 @@
+REVO is an offline fitness tracker with no account requirement. Plan strength workouts, log sets, explore the muscle atlas and review weekly or monthly progress.
+
+Choose from 5,656 exercises. Add a step counter, goal progress or daily activity widget. Lock-screen support varies by device.
+
+Optional Android Health Connect imports include recorded activity, distance and active energy. Missing measurements may use labelled step estimates. Exercise demonstrations require your own media.
