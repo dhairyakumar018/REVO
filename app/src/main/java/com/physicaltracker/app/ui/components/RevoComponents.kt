@@ -203,21 +203,21 @@ fun RevoMetricBlock(
                 fontFeatureSettings = "tnum"
             ),
             color = accent ?: c.label,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
             color = c.labelSecondary,
-            maxLines = 1
+            maxLines = 2
         )
         if (!detail.isNullOrBlank()) {
             Text(
                 text = detail,
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                 color = c.labelMuted,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }
