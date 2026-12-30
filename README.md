@@ -28,17 +28,20 @@
 
 ---
 
-## Screenshots
+## Explore REVO Human
 
-No real Android device screenshots are currently committed to `docs/screenshots/` because the build environment has no attached Android device or emulator (`adb devices -l` is empty). Rather than presenting concept mockups or schematic diagrams as app screenshots, this showcase stays empty until verified device captures are added.
+![REVO Human Atlas with front and back muscle highlights and three widget layout previews](docs/assets/revo-atlas-widgets.svg)
 
-Missing captures to populate (using isolated synthetic data):
+*The atlas uses REVO’s [MuscleMap paths](NOTICE.md). The widget illustrations use sample data. Device screenshots are pending.*
 
-`today-dark.png` · `today-light.png` · `plan.png` · `train.png` · `active-workout.png` · `exercise-library.png` · `exercise-detail.png` · `human-atlas-front.png` · `human-atlas-back.png` · `insights.png` · `workout-history.png` · `health-connect.png` · `settings.png`
+<!-- device-gallery -->
 
-See [docs/screenshots/README.md](docs/screenshots/README.md) for capture commands.
+| Today | Plan and Train | Insights |
+| --- | --- | --- |
+| Check steps, recorded active time, distance and active calories. Each value shows its source. | Choose from 5,656 exercises, build a routine and log sets with rest timers. | Compare weeks, review monthly activity and revisit workouts. |
+| Tap recorded active time for the breakdown. | Explore primary and secondary muscles in Human Atlas. | See when a period includes step estimates. |
 
----
+[Device verification](docs/device-verification.md) · [Screenshot guide](docs/screenshots/README.md) · [Catalogue sources](docs/catalogue-provenance.md)
 
 ## Why REVO?
 
@@ -57,8 +60,8 @@ REVO takes a quieter approach:
 
 ### Daily Activity
 - Automatic step tracking with reboot-safe delta handling and daily goals (presets + custom `0–100,000`).
-- **Reconciled Active Time** combining local timed workouts and Health Connect `ExerciseSessionRecord` / `EXERCISE_DURATION_TOTAL` aggregates, deduplicated across apps and split cleanly at midnight.
-- Step-based distance and activity calorie estimates (explicitly labeled as estimates; BMR/total calories marked unavailable unless imported).
+- **Recorded active time** combines timed workouts with available Health Connect exercise and intensity intervals. Overlap counts once and crossing midnight splits the time by day.
+- Imported daily distance and active calories take priority. Missing measurements use labelled step estimates when available. Total energy stays separate.
 - Interactive 7-day week strip, tappable daily/weekly/monthly charts, and 20 cumulative step milestones (`10k` to `20M`).
 
 ### Strength Training
@@ -94,7 +97,13 @@ REVO takes a quieter approach:
 ### Privacy & Customization
 - `Dark`, `Light`, and `System` theme modes, 4 accent presets, `Reduced motion`, `Haptic feedback`, and customizable Home dashboard cards (`Show / Collapsed / Hide` + reorder).
 - Two-step JSON backup/restore preview, formula-safe CSV exports (workouts, bodyweight, steps), and optional local SAF folder auto-backup.
-- Compact and ring Home Screen step widgets.
+- **REVO · Steps**, **REVO · Step goal** and **REVO · Daily activity** widgets. The wide widget shows distance and active calories with estimated values marked.
+
+### Add a widget
+
+Long-press an empty area on the home screen, choose **Widgets**, search for **REVO** and drag a size into place. Tap a widget to open the app.
+
+On devices that support third-party lock-screen widgets, edit the lock screen and look for REVO in the widget picker. Availability depends on the phone and launcher. Anyone who can see the lock screen may see the selected metrics. Widgets read local data and refresh on existing sync events.
 
 ---
 
@@ -122,7 +131,7 @@ A public pre-release is available on GitHub: **[REVO Releases](https://github.co
 - **Minimum Android version:** Android 8.0 Oreo (API 26)
 - **Target SDK:** Android 15 (API 35)
 - **Health Connect:** Integrated on Android 14+; separate Google Play app on Android 9–13.
-- **Note:** Current builds are **unsigned debug APKs** intended for testing. REVO is not yet published on Google Play or F-Droid.
+- **Note:** Current builds are **debug-signed APKs** intended for testing. REVO is not yet published on Google Play or F-Droid.
 
 To install an APK: download `app-foss-debug.apk` on your Android device, allow installation from your browser or file manager when prompted, and open the file to install.
 
@@ -176,7 +185,7 @@ cd REVO
 # Run all JVM unit tests and build the offline FOSS debug APK
 .\gradlew.bat :core:test :app:testFossDebugUnitTest :app:assembleFossDebug --no-daemon
 
-# Optional: run Android lint
+# Run Android lint
 .\gradlew.bat :app:lintFossDebug --no-daemon
 
 # Install on an attached Android device or emulator
