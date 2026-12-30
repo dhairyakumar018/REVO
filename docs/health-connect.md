@@ -2,6 +2,12 @@
 
 **REVO** optionally integrates with **Android Health Connect** (`androidx.health.connect:connect-client:1.1.0-alpha11`) to import existing fitness and health history locally into REVO without cloud accounts, analytics, or continuous background polling.
 
+## Standalone use and sharing
+
+Skip connection to use REVO Motion. Importing uses separate read grants. Health Connect distance can cover different activities than Samsung’s active distance. Only active energy is used for activity calories. Exercise intervals and supported intensity records may omit everyday movement. Imported totals and local estimates never stack.
+
+**Activity Tracking → Export workouts** sends completed timed segments and strength workouts on demand with stable client IDs. Pauses separate segments. Automatic detections, routes and imported records are excluded. The importer ignores its own package and omits mixed exercise aggregates containing its exports, keeping external intervals for reconciliation. This is a one-way snapshot. Local edits and deletions do not propagate.
+
 ## Supported Android Versions
 - **Android 14+ (API 34+):** Health Connect is integrated directly into Android OS settings.
 - **Android 9–13 (API 28–33):** Requires the standalone Health Connect app (`com.google.android.apps.healthdata`) from Google Play. REVO detects missing/outdated providers and guides the user cleanly.
