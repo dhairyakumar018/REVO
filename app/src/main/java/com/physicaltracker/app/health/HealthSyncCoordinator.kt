@@ -119,7 +119,7 @@ object HealthSyncCoordinator {
                 }.map { cat to it }
             }
 
-            if (activeTypes.isEmpty()) {
+            if (activeTypes.isEmpty() && !(HealthDataCategory.ACTIVITY in enabledCats && IntensityReader.PERMISSION in granted)) {
                 emitError(prefs, now, "Enable at least one category with granted permissions.")
                 return@withContext
             }
@@ -165,6 +165,10 @@ object HealthSyncCoordinator {
                         hadPartialFailure = true
                     }
                 }
+
+                if (HealthDataCategory.ACTIVITY in enabledCats &&
+                    !refreshActivity(appCtx, client, healthDao, granted, chunk.startMs, chunk.endMs, now)
+                ) hadPartialFailure = true
 
                 // Authoritative aggregated daily steps from Health Connect for this chunk
                 if (granted.contains(HealthPermission.getReadPermission(StepsRecord::class))) {
@@ -253,6 +257,7 @@ object HealthSyncCoordinator {
             emitError(prefs, now, t.message ?: "Historical import failed.")
         } finally {
             syncMutex.unlock()
+            com.physicaltracker.app.widget.WidgetUpdater.refresh(appCtx)
         }
     }
 
@@ -290,6 +295,8 @@ object HealthSyncCoordinator {
             var imported = 0
             var deleted = 0
             var hadError = false
+            var historicalChange = false
+            var sessionChange = false
 
             _progress.value = HealthImportProgress(
                 active = true,
@@ -355,11 +362,18 @@ object HealthSyncCoordinator {
                     } while (res.hasMore)
 
                     if (expired) {
+                        if (category == HealthDataCategory.ACTIVITY) historicalChange = true
+                        if (category == HealthDataCategory.WORKOUTS) sessionChange = true
                         // Recover from expired change token cleanly via 30-day catch-up window
                         val start = Instant.ofEpochMilli(now - 30L * 86_400_000L)
                         imported += readAndStoreRange(client, healthDao, recordClass, start, Instant.ofEpochMilli(now), now) {}
                         curToken = client.getChangesToken(ChangesTokenRequest(recordTypes = setOf(recordClass)))
                     } else {
+                        if (category == HealthDataCategory.WORKOUTS &&
+                            (workouts.isNotEmpty() || deletes.isNotEmpty())) sessionChange = true
+                        if (category == HealthDataCategory.ACTIVITY &&
+                            (generics.any { it.startMs < now - 7L * 86_400_000L } || deletes.isNotEmpty())
+                        ) historicalChange = true
                         if (generics.isNotEmpty()) healthDao.upsertRecords(generics)
                         if (workouts.isNotEmpty()) healthDao.upsertImportedWorkouts(workouts)
                         if (intervals.isNotEmpty()) healthDao.upsertStepIntervals(intervals)
@@ -400,15 +414,51 @@ object HealthSyncCoordinator {
                 }.onFailure { hadError = true }
             }
 
+            if (HealthDataCategory.ACTIVITY in enabledCats) {
+                // Backfill once on upgrade or newly granted access. Resume normal foreground sync afterwards.
+                val key = "activity-v2-" + settings.hcImportRange + "-" + granted.sorted().hashCode()
+                val backfill = historicalChange || healthDao.getCheckpoint(key) == null
+                val range = if (backfill) HistoricalImportRange.fromKey(settings.hcImportRange)
+                    else HistoricalImportRange.LAST_7_DAYS
+                val window = HealthSyncPolicy.computeImportDateRange(range, now,
+                    HealthConnectManager.historyPermission() in granted)
+                for (chunk in HealthSyncPolicy.chunkDateRange(window.startMs, now, 365)) {
+                    if (!refreshActivity(appCtx, client, healthDao, granted, chunk.startMs, chunk.endMs, now)) {
+                        hadError = true
+                    }
+                }
+                if (backfill && !hadError) healthDao.upsertCheckpoint(
+                    HcSyncCheckpointEntity(key, null, now, window.startDate.toString(),
+                        window.endDate.toString(), HealthSyncStatus.COMPLETED.name, null)
+                )
+            }
+
             // Refresh authoritative pause-aware Active Time (EXERCISE_DURATION_TOTAL).
-            // Widen to 30 days whenever workouts were deleted/updated so removed sessions clear stale totals.
+            // Refresh the authorized history on upgrade or session changes.
             if (enabledCats.contains(HealthDataCategory.WORKOUTS) &&
                 granted.contains(HealthPermission.getReadPermission(ExerciseSessionRecord::class))
             ) {
-                val windowDays = if (deleted > 0) 30L else 7L
-                runCatching {
-                    syncAggregatedActiveTimeRange(client, healthDao, now - windowDays * 86_400_000L, now, now) {}
-                }.onFailure { hadError = true }
+                val key = "exercise-v2-" + settings.hcImportRange + "-" + granted.sorted().hashCode()
+                val backfill = healthDao.getCheckpoint(key) == null
+                val range = if (backfill || sessionChange) HistoricalImportRange.fromKey(settings.hcImportRange)
+                    else HistoricalImportRange.LAST_7_DAYS
+                val window = HealthSyncPolicy.computeImportDateRange(range, now,
+                    HealthConnectManager.historyPermission() in granted)
+                for (chunk in HealthSyncPolicy.chunkDateRange(window.startMs, now, 365)) {
+                    try {
+                        if (backfill) readAndStoreRange(client, healthDao, ExerciseSessionRecord::class,
+                            Instant.ofEpochMilli(chunk.startMs), Instant.ofEpochMilli(chunk.endMs), now) {}
+                        syncAggregatedActiveTimeRange(client, healthDao, chunk.startMs, chunk.endMs, now) {}
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } catch (_: Exception) {
+                        hadError = true
+                    }
+                }
+                if (backfill && !hadError) healthDao.upsertCheckpoint(
+                    HcSyncCheckpointEntity(key, null, now, window.startDate.toString(),
+                        window.endDate.toString(), HealthSyncStatus.COMPLETED.name, null)
+                )
             }
 
             val finalStatus = if (hadError) HealthSyncStatus.PARTIAL else HealthSyncStatus.COMPLETED
@@ -429,6 +479,7 @@ object HealthSyncCoordinator {
             emitError(prefs, now, t.message ?: "Synchronization failed.")
         } finally {
             syncMutex.unlock()
+            com.physicaltracker.app.widget.WidgetUpdater.refresh(appCtx)
         }
     }
 
@@ -438,6 +489,7 @@ object HealthSyncCoordinator {
         if (deleteImportedData) {
             AppDatabase.getInstance(context).healthDao().deleteAllImportedData()
             prefs.clearHcMetadataOnDelete()
+            com.physicaltracker.app.widget.WidgetUpdater.refresh(context)
         }
         _progress.value = HealthImportProgress(status = HealthSyncStatus.IDLE)
     }
@@ -489,6 +541,14 @@ object HealthSyncCoordinator {
             count += generics.size + workouts.size + intervals.size
             pageToken = response.pageToken
         } while (pageToken != null)
+        // Only prune fully covered rows after every page was read successfully.
+        when (recordClass) {
+            ExerciseSessionRecord::class -> healthDao.pruneSessions(start.toEpochMilli(), end.toEpochMilli(), importedMs)
+            androidx.health.connect.client.records.DistanceRecord::class ->
+                healthDao.pruneMeasurements("DISTANCE", start.toEpochMilli(), end.toEpochMilli(), importedMs)
+            androidx.health.connect.client.records.ActiveCaloriesBurnedRecord::class ->
+                healthDao.pruneMeasurements("ACTIVE_CALORIES", start.toEpochMilli(), end.toEpochMilli(), importedMs)
+        }
         return count
     }
 
@@ -502,7 +562,8 @@ object HealthSyncCoordinator {
     ): Int {
         val zone = ZoneId.systemDefault()
         val startLdt = LocalDateTime.ofInstant(Instant.ofEpochMilli(startMs), zone).toLocalDate().atStartOfDay()
-        val endLdt = LocalDateTime.ofInstant(Instant.ofEpochMilli(endMs), zone)
+        val lastDay = Instant.ofEpochMilli(endMs - 1).atZone(zone).toLocalDate()
+        val endLdt = minOf(lastDay.plusDays(1).atStartOfDay(), Instant.ofEpochMilli(syncMs).atZone(zone).toLocalDateTime())
         if (!endLdt.isAfter(startLdt)) return 0
 
         val results = client.aggregateGroupByPeriod(
@@ -553,9 +614,9 @@ object HealthSyncCoordinator {
         val zone = ZoneId.systemDefault()
         val startDate = LocalDateTime.ofInstant(Instant.ofEpochMilli(startMs), zone).toLocalDate()
         val startLdt = startDate.atStartOfDay()
-        val endLdt = LocalDateTime.ofInstant(Instant.ofEpochMilli(endMs), zone)
+        val endDate = Instant.ofEpochMilli(endMs - 1).atZone(zone).toLocalDate()
+        val endLdt = minOf(endDate.plusDays(1).atStartOfDay(), Instant.ofEpochMilli(syncMs).atZone(zone).toLocalDateTime())
         if (!endLdt.isAfter(startLdt)) return 0
-        val endDate = endLdt.toLocalDate()
 
         val results = client.aggregateGroupByPeriod(
             AggregateGroupByPeriodRequest(
@@ -592,9 +653,8 @@ object HealthSyncCoordinator {
         }
 
         // Clear stale daily aggregate rows in this range before inserting fresh results so deletions take effect immediately.
-        healthDao.deleteRecordsByTypeInRange(AGG_ACTIVE_TIME_KEY, startDate.toString(), endDate.toString())
+        healthDao.replaceDays(AGG_ACTIVE_TIME_KEY, startDate.toString(), endDate.toString(), entities)
         if (entities.isNotEmpty()) {
-            healthDao.upsertRecords(entities)
             healthDao.upsertCheckpoint(
                 HcSyncCheckpointEntity(
                     recordType = AGG_ACTIVE_TIME_KEY,
