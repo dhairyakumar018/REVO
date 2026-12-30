@@ -1,3 +1,7 @@
+## 0.3.1
+
+Prefer confirmed imported step totals, isolate a preferred activity exporter, compare phone and platform counts, refresh deleted aggregates and guard midnight gaps.
+
 ## 0.3.0 · Unreleased
 
 Standalone REVO Motion, optional GPS recording, local timeline, calibration and opt-in workout export. Room v5 adds activity intervals without changing existing workout rows.
