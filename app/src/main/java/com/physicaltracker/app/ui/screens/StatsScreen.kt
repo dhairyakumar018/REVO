@@ -62,6 +62,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.physicaltracker.app.ui.TrackerUiState
+import com.physicaltracker.app.ui.activityReport
 import com.physicaltracker.app.ui.components.ActivityRingColors
 import com.physicaltracker.app.ui.components.CardShell
 import com.physicaltracker.app.ui.components.LineTrendChart
@@ -355,7 +356,7 @@ fun StatsScreen(
                             CompactStatCell(
                                 label = "Workouts",
                                 value = "${weeklyReport.workoutCount}",
-                                note = if (weeklyReport.activeTimeMinutes != null) "${weeklyReport.activeTimeMinutes}m active"
+                                note = if (weeklyReport.activeTimeMinutes != null) "${weeklyReport.activeTimeMinutes}m recorded"
                                 else if (weeklyReport.untimedWorkoutCount > 0) "${weeklyReport.untimedWorkoutCount} untimed"
                                 else "no timed data",
                                 modifier = Modifier.weight(1f)
@@ -401,7 +402,7 @@ fun StatsScreen(
                                 .padding(horizontal = 12.dp, vertical = 10.dp)
                         ) {
                             Text(
-                                text = weeklyReport.insight,
+                                text = weeklyReport.insight + "\n" + state.activityReport(weeklyReport.weekStart, weeklyReport.weekEnd, stepsByDate),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = c.labelSecondary
                             )
@@ -571,7 +572,7 @@ fun StatsScreen(
                                         color = c.labelSecondary
                                     )
                                     Text(
-                                        "Source: ${iw.dataOrigin}",
+                                        "Health Connect",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = c.labelMuted
                                     )
@@ -586,6 +587,8 @@ fun StatsScreen(
                     item {
                         Spacer(Modifier.height(6.dp))
                         val latestByType = state.healthRecords
+                            .filterNot { it.recordType in setOf("DISTANCE", "ACTIVE_CALORIES", "INTENSITY",
+                                "DAY_DISTANCE", "DAY_ACTIVE_CALORIES", "AGG_EXERCISE_DURATION_TOTAL") }
                             .groupBy { it.recordType }
                             .mapValues { (_, list) -> list.maxByOrNull { it.startMs }!! }
                         CardShell(padding = 16.dp) {
@@ -740,6 +743,8 @@ fun StatsScreen(
                             style = MaterialTheme.typography.displayLarge.copy(fontSize = 34.sp),
                             color = c.label
                         )
+                        Text(state.activityReport(period.start, period.end, stepsByDate),
+                            style = MaterialTheme.typography.bodyMedium, color = c.labelSecondary)
                         Text(
                             "Avg ${numFmt.format(report.avgPerDay)}/day · ${report.loggedDays} logged days",
                             style = MaterialTheme.typography.bodyMedium,

@@ -24,7 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.CompareArrows
+import androidx.compose.material.icons.automirrored.rounded.CompareArrows
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
@@ -197,7 +197,7 @@ fun ExercisesScreen(
                             RevoPrimaryButton(
                                 text = "Compare",
                                 enabled = compareIds.size >= 2,
-                                icon = Icons.Rounded.CompareArrows,
+                                icon = Icons.AutoMirrored.Rounded.CompareArrows,
                                 onClick = { showCompareDialog = true }
                             )
                         }
@@ -271,7 +271,7 @@ fun ExercisesScreen(
                         modifier = Modifier.size(32.dp)
                     ) {
                         Icon(
-                            Icons.Rounded.CompareArrows,
+                            Icons.AutoMirrored.Rounded.CompareArrows,
                             contentDescription = "Compare ${ex.name}",
                             tint = if (isCompared) c.accentText else c.labelMuted,
                             modifier = Modifier.size(17.dp)
