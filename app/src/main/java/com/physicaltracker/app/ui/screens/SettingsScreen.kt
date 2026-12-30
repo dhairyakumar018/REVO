@@ -159,6 +159,7 @@ fun SettingsScreen(
                 }
             }
 
+            item { com.physicaltracker.app.motion.MotionSettings(state, onOpenHealthConnect) }
             // Activity
             item {
                 CardShell(padding = RevoSpacing.lg) {

@@ -165,7 +165,11 @@ fun StatsScreen(
     }
 
     val stepSeries = remember(effectiveStepDays) { DaySeries.fromDays(effectiveStepDays) }
-    val period = remember(periodKind, periodAnchor) { ReportPeriod.containing(periodKind, periodAnchor, DayOfWeek.MONDAY) }
+    var customDays by remember { mutableStateOf(7L) }
+    val period = remember(periodKind, periodAnchor, customDays) {
+        if (periodKind == ReportKind.CUSTOM) ReportPeriod(periodKind, periodAnchor, periodAnchor.plusDays(customDays-1))
+        else ReportPeriod.containing(periodKind, periodAnchor, DayOfWeek.MONDAY)
+    }
     val report = remember(stepSeries, period, today, state.settings.dailyStepGoal) {
         StepReports.build(stepSeries, period, today, state.settings.dailyStepGoal, DayOfWeek.MONDAY)
     }
@@ -743,6 +747,13 @@ fun StatsScreen(
                             style = MaterialTheme.typography.displayLarge.copy(fontSize = 34.sp),
                             color = c.label
                         )
+                        com.physicaltracker.app.motion.CustomDates(period.start, period.end, today) { first, last ->
+                            customDays = java.time.temporal.ChronoUnit.DAYS.between(first,last) + 1
+                            periodAnchor = first
+                            periodKind = ReportKind.CUSTOM
+                            selectedReportBarIdx = -1
+                        }
+                        com.physicaltracker.app.motion.MotionHistory(state,period.start,period.end)
                         Text(state.activityReport(period.start, period.end, stepsByDate),
                             style = MaterialTheme.typography.bodyMedium, color = c.labelSecondary)
                         Text(

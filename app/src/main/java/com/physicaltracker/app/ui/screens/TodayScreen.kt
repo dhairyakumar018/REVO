@@ -141,7 +141,7 @@ fun TodayScreen(
 
     val values = state.activityValues[selectedDate.toString()] ?: com.physicaltracker.core.steps.ActivityValues()
     val metrics = values.display(effectiveStepDays.firstOrNull { it.date == selectedDate.toString() }?.steps,
-        state.settings.stepLengthCm, state.settings.userWeightKg, state.settings.distanceUnit)
+        state.settings.stepLengthCm, state.settings.userWeightKg, state.settings.distanceUnit, state.settings.runningCm)
     val weekStrip = remember(selectedDate, today, effectiveStepDays, state.workouts, state.settings.dailyStepGoal) {
         DailyActivityCalculator.weekDays(
             weekContaining = selectedDate,
@@ -302,6 +302,7 @@ fun TodayScreen(
             SensorBanner(availability = state.sensorAvailability, onRequestPermission = onRequestPermission)
         }
 
+        item { com.physicaltracker.app.motion.MotionCard(state, selectedDate, today) }
         // User-customizable dashboard sections
         items(homeLayout.filter { it.mode != HomeCardMode.HIDE }, key = { it.id.name }) { cfg ->
             when (cfg.id) {
@@ -415,7 +416,7 @@ fun TodayScreen(
                                     com.physicaltracker.core.health.HealthRecordProvenance.RECONCILED -> "REVO + HC"
                                     com.physicaltracker.core.health.HealthRecordProvenance.EXTERNAL_APP,
                                     com.physicaltracker.core.health.HealthRecordProvenance.HEALTH_CONNECT -> "Health Connect"
-                                    com.physicaltracker.core.health.HealthRecordProvenance.LOCAL_REVO -> "Local workout"
+                                    com.physicaltracker.core.health.HealthRecordProvenance.LOCAL_REVO -> if (state.motionDays[selectedDate.toString()].orEmpty().any { it.source != "Local workout" }) "REVO Motion" else "Local workout"
                                     com.physicaltracker.core.health.HealthRecordProvenance.UNAVAILABLE -> "Unavailable"
                                 }
                                 RevoMetricBlock(
@@ -651,12 +652,12 @@ fun TodayScreen(
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "Includes timed local workouts, Health Connect exercise sessions and available moderate or vigorous activity intervals. Everyday movement may be missing.",
+                        "Includes sustained phone step cadence, timed workouts and GPS movement. Optional imports can add exercise and intensity intervals. Gaps without sensor evidence are excluded.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = c.labelSecondary
                     )
                     Text(
-                        "Overlaps count once. Exercise totals account for pauses. Distance covers all imported activities. Active calories exclude resting energy.",
+                        "Overlaps count once. GPS distance covers recorded routes. Active calories exclude resting energy. Add weight and step length in Activity Tracking for estimates.",
                         style = MaterialTheme.typography.labelSmall,
                         color = c.labelMuted
                     )
