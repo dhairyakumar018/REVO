@@ -17,7 +17,7 @@ import kotlinx.coroutines.CancellationException
 
 internal suspend fun refreshActivity(
     context: Context, client: HealthConnectClient, dao: HealthDao, grants: Set<String>,
-    from: Long, until: Long, now: Long
+    from: Long, until: Long, now: Long, preferred: String
 ): Boolean {
     val zone = ZoneId.systemDefault()
     val first = Instant.ofEpochMilli(from).atZone(zone).toLocalDate()
@@ -44,13 +44,8 @@ internal suspend fun refreshActivity(
         if (permission !in grants) continue
         val key = if (distance) "DAY_DISTANCE" else "DAY_ACTIVE_CALORIES"
         replace(key) {
-            val request = AggregateGroupByPeriodRequest(
-                metrics = if (distance) setOf(DistanceRecord.DISTANCE_TOTAL)
-                    else setOf(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL),
-                timeRangeFilter = TimeRangeFilter.between(first.atStartOfDay(), end.atZone(zone).toLocalDateTime()),
-                timeRangeSlicer = Period.ofDays(1)
-            )
-            client.aggregateGroupByPeriod(request).mapNotNull { bucket ->
+            val metric = if (distance) DistanceRecord.DISTANCE_TOTAL else ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL
+            client.activityBuckets(metric, first.atStartOfDay(), end.atZone(zone).toLocalDateTime(), preferred).mapNotNull { bucket ->
                 val day = bucket.startTime.toLocalDate()
                 val value = if (distance) bucket.result[DistanceRecord.DISTANCE_TOTAL]?.inMeters
                     else bucket.result[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories
@@ -64,4 +59,23 @@ internal suspend fun refreshActivity(
         }
     }
     return success
+}
+
+// A preference replaces a whole day for one metric. Never add two providers' daily totals.
+internal suspend fun HealthConnectClient.activityBuckets(
+    metric: androidx.health.connect.client.aggregate.AggregateMetric<*>,
+    start: java.time.LocalDateTime, end: java.time.LocalDateTime, preferred: String
+): List<androidx.health.connect.client.aggregate.AggregationResultGroupedByPeriod> {
+    suspend fun query(origin: String) = aggregateGroupByPeriod(
+        AggregateGroupByPeriodRequest(
+            metrics = setOf(metric),
+            timeRangeFilter = TimeRangeFilter.between(start, end),
+            timeRangeSlicer = Period.ofDays(1),
+            dataOriginFilter = if (origin.isBlank()) emptySet()
+                else setOf(androidx.health.connect.client.records.metadata.DataOrigin(origin))
+        )
+    ).filter { it.startTime >= start && it.startTime < end && metric in it.result }
+    val all = query("")
+    if (preferred.isBlank()) return all
+    return (all + query(preferred)).associateBy { it.startTime.toLocalDate() }.values.toList()
 }

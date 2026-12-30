@@ -167,13 +167,13 @@ object HealthSyncCoordinator {
                 }
 
                 if (HealthDataCategory.ACTIVITY in enabledCats &&
-                    !refreshActivity(appCtx, client, healthDao, granted, chunk.startMs, chunk.endMs, now)
+                    !refreshActivity(appCtx, client, healthDao, granted, chunk.startMs, chunk.endMs, now, settings.preferredActivityOrigin)
                 ) hadPartialFailure = true
 
                 // Authoritative aggregated daily steps from Health Connect for this chunk
-                if (granted.contains(HealthPermission.getReadPermission(StepsRecord::class))) {
+                if (HealthDataCategory.ACTIVITY in enabledCats && granted.contains(HealthPermission.getReadPermission(StepsRecord::class))) {
                     runCatching {
-                        val aggCount = syncAggregatedStepsRange(client, healthDao, chunk.startMs, chunk.endMs, now) { d ->
+                        val aggCount = syncAggregatedStepsRange(client, healthDao, chunk.startMs, chunk.endMs, now, settings.preferredActivityOrigin) { d ->
                             if (earliestDate == null || d < earliestDate) earliestDate = d
                             if (latestDate == null || d > latestDate) latestDate = d
                         }
@@ -372,7 +372,8 @@ object HealthSyncCoordinator {
                         if (category == HealthDataCategory.WORKOUTS &&
                             (workouts.isNotEmpty() || deletes.isNotEmpty())) sessionChange = true
                         if (category == HealthDataCategory.ACTIVITY &&
-                            (generics.any { it.startMs < now - 7L * 86_400_000L } || deletes.isNotEmpty())
+                            (generics.any { it.startMs < now - 7L * 86_400_000L } ||
+                                intervals.any { it.startMs < now - 7L * 86_400_000L } || deletes.isNotEmpty())
                         ) historicalChange = true
                         if (generics.isNotEmpty()) healthDao.upsertRecords(generics)
                         if (workouts.isNotEmpty()) healthDao.upsertImportedWorkouts(workouts)
@@ -407,28 +408,27 @@ object HealthSyncCoordinator {
                 }
             }
 
-            // Refresh authoritative aggregated daily steps for the last 7 days
-            if (granted.contains(HealthPermission.getReadPermission(StepsRecord::class))) {
-                runCatching {
-                    syncAggregatedStepsRange(client, healthDao, now - 7L * 86_400_000L, now, now) {}
-                }.onFailure { hadError = true }
-            }
-
             if (HealthDataCategory.ACTIVITY in enabledCats) {
                 // Backfill once on upgrade or newly granted access. Resume normal foreground sync afterwards.
-                val key = "activity-v2-" + settings.hcImportRange + "-" + granted.sorted().hashCode()
-                val backfill = historicalChange || healthDao.getCheckpoint(key) == null
+                val key = "activity-v3-" + settings.hcImportRange + "-" + granted.sorted().hashCode()
+                val backfill = historicalChange || healthDao.getCheckpoint(key)?.changeToken != settings.preferredActivityOrigin
                 val range = if (backfill) HistoricalImportRange.fromKey(settings.hcImportRange)
                     else HistoricalImportRange.LAST_7_DAYS
                 val window = HealthSyncPolicy.computeImportDateRange(range, now,
                     HealthConnectManager.historyPermission() in granted)
                 for (chunk in HealthSyncPolicy.chunkDateRange(window.startMs, now, 365)) {
-                    if (!refreshActivity(appCtx, client, healthDao, granted, chunk.startMs, chunk.endMs, now)) {
+                    if (HealthPermission.getReadPermission(StepsRecord::class) in granted) {
+                        try {
+                            syncAggregatedStepsRange(client, healthDao, chunk.startMs, chunk.endMs, now, settings.preferredActivityOrigin) {}
+                        } catch (e: CancellationException) { throw e }
+                        catch (_: Exception) { hadError = true }
+                    }
+                    if (!refreshActivity(appCtx, client, healthDao, granted, chunk.startMs, chunk.endMs, now, settings.preferredActivityOrigin)) {
                         hadError = true
                     }
                 }
                 if (backfill && !hadError) healthDao.upsertCheckpoint(
-                    HcSyncCheckpointEntity(key, null, now, window.startDate.toString(),
+                    HcSyncCheckpointEntity(key, settings.preferredActivityOrigin, now, window.startDate.toString(),
                         window.endDate.toString(), HealthSyncStatus.COMPLETED.name, null)
                 )
             }
@@ -558,6 +558,7 @@ object HealthSyncCoordinator {
         startMs: Long,
         endMs: Long,
         syncMs: Long,
+        preferred: String,
         onDateSeen: (LocalDate) -> Unit
     ): Int {
         val zone = ZoneId.systemDefault()
@@ -566,13 +567,7 @@ object HealthSyncCoordinator {
         val endLdt = minOf(lastDay.plusDays(1).atStartOfDay(), Instant.ofEpochMilli(syncMs).atZone(zone).toLocalDateTime())
         if (!endLdt.isAfter(startLdt)) return 0
 
-        val results = client.aggregateGroupByPeriod(
-            AggregateGroupByPeriodRequest(
-                metrics = setOf(StepsRecord.COUNT_TOTAL),
-                timeRangeFilter = TimeRangeFilter.between(startLdt, endLdt),
-                timeRangeSlicer = Period.ofDays(1)
-            )
-        )
+        val results = client.activityBuckets(StepsRecord.COUNT_TOTAL, startLdt, endLdt, preferred)
         val entities = results.mapNotNull { bucket ->
             val date = bucket.startTime.toLocalDate()
             val total = bucket.result[StepsRecord.COUNT_TOTAL]?.toInt()?.coerceAtLeast(0) ?: return@mapNotNull null
@@ -586,8 +581,8 @@ object HealthSyncCoordinator {
                 lastSyncedMs = syncMs
             )
         }
+        healthDao.replaceStepDays(startLdt.toLocalDate().toString(), lastDay.toString(), entities)
         if (entities.isNotEmpty()) {
-            healthDao.upsertStepDays(entities)
             healthDao.upsertCheckpoint(
                 HcSyncCheckpointEntity(
                     recordType = AGG_STEPS_KEY,
