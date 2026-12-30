@@ -628,6 +628,7 @@ object HealthSyncCoordinator {
 
         val entities = results.mapNotNull { bucket ->
             val date = bucket.startTime.toLocalDate()
+            if (bucket.result.dataOrigins.any { it.packageName == com.physicaltracker.app.BuildConfig.APPLICATION_ID }) return@mapNotNull null
             val duration = bucket.result[ExerciseSessionRecord.EXERCISE_DURATION_TOTAL] ?: return@mapNotNull null
             val minutes = duration.toMinutes().coerceAtLeast(0L)
             val origins = bucket.result.dataOrigins.joinToString(",") { it.packageName }.ifBlank { "Health Connect" }

@@ -130,7 +130,7 @@ object HealthConnectManager {
 
     suspend fun grantedPermissions(context: Context): Set<String> {
         val client = getClientOrNull(context) ?: return emptySet()
-        val granted = runCatching { client.permissionController.getGrantedPermissions() }.getOrDefault(emptySet())
+        val granted = runCatching { client.permissionController.getGrantedPermissions() }.getOrDefault(emptySet()) - "android.permission.health.WRITE_EXERCISE"
         // Older AndroidX clients may only enumerate permissions for types they know.
         return if (IntensityReader.available() && context.checkSelfPermission(IntensityReader.PERMISSION) ==
             android.content.pm.PackageManager.PERMISSION_GRANTED
