@@ -27,9 +27,12 @@ data class AppSettings(
     val dailyStepGoal: Int = 8_000,
     val dailyActiveMinutesGoal: Int = 60,
     val dailyActivityCaloriesGoal: Int = 350,
-    val heightCm: Int = 175,
-    val userWeightKg: Float = 72f,
-    val stepLengthCm: Float = 72.6f,
+    val heightCm: Int = 0,
+    val userWeightKg: Float = 0f,
+    val stepLengthCm: Float = 0f,
+    val runningCm: Float = 0f,
+    val useGps: Boolean = false,
+    val backgroundSteps: Boolean = true,
     val dayStartHour: Int = 0,
     val defaultRestSec: Int = 90,
     val autoStartRestTimer: Boolean = true,
@@ -80,6 +83,9 @@ class PreferencesRepository(private val context: Context) {
         val DAILY_STEP_GOAL = intPreferencesKey("daily_step_goal")
         val DAILY_ACTIVE_MINUTES_GOAL = intPreferencesKey("daily_active_minutes_goal")
         val DAILY_ACTIVITY_CALORIES_GOAL = intPreferencesKey("daily_activity_calories_goal")
+        val RUNNING = floatPreferencesKey("running_cm")
+        val GPS = booleanPreferencesKey("gps_opt_in")
+        val BACKGROUND = booleanPreferencesKey("background_steps")
         val HEIGHT_CM = intPreferencesKey("height_cm")
         val USER_WEIGHT_KG = floatPreferencesKey("user_weight_kg")
         val STEP_LENGTH_CM = floatPreferencesKey("step_length_cm")
@@ -126,7 +132,7 @@ class PreferencesRepository(private val context: Context) {
     }
 
     val settingsFlow: Flow<AppSettings> = context.settingsStore.data.map { p ->
-        val height = p[Keys.HEIGHT_CM] ?: 175
+        val height = p[Keys.HEIGHT_CM] ?: 0
         AppSettings(
             weightUnit = runCatching { WeightUnit.valueOf(p[Keys.WEIGHT_UNIT] ?: "KG") }.getOrDefault(WeightUnit.KG),
             distanceUnit = runCatching { DistanceUnit.valueOf(p[Keys.DISTANCE_UNIT] ?: "KM") }.getOrDefault(DistanceUnit.KM),
@@ -134,7 +140,10 @@ class PreferencesRepository(private val context: Context) {
             dailyActiveMinutesGoal = (p[Keys.DAILY_ACTIVE_MINUTES_GOAL] ?: 60).coerceAtLeast(0),
             dailyActivityCaloriesGoal = (p[Keys.DAILY_ACTIVITY_CALORIES_GOAL] ?: 350).coerceAtLeast(0),
             heightCm = height,
-            userWeightKg = p[Keys.USER_WEIGHT_KG] ?: 72f,
+            userWeightKg = p[Keys.USER_WEIGHT_KG] ?: 0f,
+            runningCm = p[Keys.RUNNING] ?: 0f,
+            useGps = p[Keys.GPS] ?: false,
+            backgroundSteps = p[Keys.BACKGROUND] ?: true,
             stepLengthCm = p[Keys.STEP_LENGTH_CM] ?: (height * 0.415f),
             dayStartHour = p[Keys.DAY_START_HOUR] ?: 0,
             defaultRestSec = (p[Keys.DEFAULT_REST_SEC] ?: 90).coerceIn(15, 600),
@@ -184,6 +193,17 @@ class PreferencesRepository(private val context: Context) {
     suspend fun setDailyStepGoal(goal: Int) = context.settingsStore.edit { it[Keys.DAILY_STEP_GOAL] = goal.coerceAtLeast(0) }
     suspend fun setDailyActiveMinutesGoal(goal: Int) = context.settingsStore.edit { it[Keys.DAILY_ACTIVE_MINUTES_GOAL] = goal.coerceAtLeast(0) }
     suspend fun setDailyActivityCaloriesGoal(goal: Int) = context.settingsStore.edit { it[Keys.DAILY_ACTIVITY_CALORIES_GOAL] = goal.coerceAtLeast(0) }
+    suspend fun motionProfile(height: Int, kg: Float, walk: Float, run: Float, gps: Boolean, background: Boolean) {
+        context.settingsStore.edit {
+            if (height in 120..230) it[Keys.HEIGHT_CM] = height else it.remove(Keys.HEIGHT_CM)
+            if (kg in 25f..300f) it[Keys.USER_WEIGHT_KG] = kg else it.remove(Keys.USER_WEIGHT_KG)
+            if (walk in 20f..200f) it[Keys.STEP_LENGTH_CM] = walk else it.remove(Keys.STEP_LENGTH_CM)
+            if (run in 30f..300f) it[Keys.RUNNING] = run else it.remove(Keys.RUNNING)
+            it[Keys.GPS] = gps
+            it[Keys.BACKGROUND] = background
+        }
+    }
+
     suspend fun setHeightCm(heightCm: Int) = context.settingsStore.edit {
         val h = heightCm.coerceIn(120, 230)
         it[Keys.HEIGHT_CM] = h

@@ -84,6 +84,9 @@ interface GymDao {
     @Query("SELECT * FROM gym_workouts ORDER BY date DESC, startMs DESC")
     fun observeWorkouts(): Flow<List<GymWorkoutEntity>>
 
+    @Query("SELECT * FROM gym_workouts WHERE startMs < :until AND endMs > :since")
+    suspend fun timedWorkouts(since: Long, until: Long): List<GymWorkoutEntity>
+
     @Query("SELECT * FROM gym_workouts ORDER BY date ASC, startMs ASC")
     suspend fun getAllWorkouts(): List<GymWorkoutEntity>
 
