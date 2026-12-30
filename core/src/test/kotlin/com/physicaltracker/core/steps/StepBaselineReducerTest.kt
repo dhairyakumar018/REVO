@@ -72,7 +72,7 @@ class StepBaselineReducerTest {
     }
 
     @Test
-    fun dayRolloverBetweenSyncsCreditsDeltaToNewDay() {
+    fun dayRolloverDoesNotCreditUnobservedPriorSteps() {
         val res = StepBaselineReducer.apply(
             baseline = StepBaseline("2026-12-29", lastRawCounter = 5_000, lastBootElapsedMs = 100_000L),
             newRawCounter = 5_320,
@@ -80,8 +80,10 @@ class StepBaselineReducerTest {
             currentDate = "2026-12-30",
             existingTodaySteps = 0
         )
-        assertEquals(320, res.delta)
-        assertEquals(320, res.todaySteps)
+        assertEquals(0, res.delta)
+        assertEquals(0, res.todaySteps)
+        val next = StepBaselineReducer.apply(res.newBaseline, 5350, 240000, "2026-12-30", 0)
+        assertEquals(30, next.todaySteps)
         assertEquals("2026-12-30", res.newBaseline.lastDate)
         assertFalse(res.rebootDetected)
     }

@@ -22,6 +22,27 @@ class StepReconciliationEngineTest {
     }
 
     @Test
+    fun largerPhoneCounterDoesNotOverrideConfirmedImport() {
+        val day = "2026-10-01"
+        val imported = ExternalStepDaySummary(day, 7234)
+        repeat(3) {
+            val r = StepReconciliationEngine.reconcileDay(day, 11200, imported)
+            assertEquals(7234, r.finalSteps)
+            assertEquals(11200, r.localSteps)
+            assertEquals(HealthRecordProvenance.HEALTH_CONNECT, r.provenance)
+        }
+        assertEquals(11200, StepReconciliationEngine.reconcileDay(day,11200,imported.copy(hasConfirmedRecord=false)).finalSteps)
+        assertEquals(0, StepReconciliationEngine.reconcileDay(day,11200,imported.copy(steps=0)).finalSteps)
+    }
+
+    @Test
+    fun missingAggregateAndStaleRawIntervalsDoNotInventZero() {
+        val day = "2026-10-02"
+        val raw = StepIntervalObservation("raw","source",false,100,200,day,20)
+        assertNull(StepReconciliationEngine.reconcileDay(day,null,null,externalIntervals=listOf(raw)).finalSteps)
+    }
+
+    @Test
     fun confirmedZeroIsDistinctFromUnavailable() {
         val r = StepReconciliationEngine.reconcileDay(
             date = "2026-12-30",
@@ -34,7 +55,7 @@ class StepReconciliationEngineTest {
     }
 
     @Test
-    fun overlappingDailyTotalsUseConservativeMaxNeverDoubleCount() {
+    fun confirmedAggregateWinsWithoutSummingDailyCounters() {
         // 5,200 local + 5,400 Health Connect MUST NOT produce 10,600
         val r = StepReconciliationEngine.reconcileDay(
             date = "2026-12-30",
@@ -42,9 +63,9 @@ class StepReconciliationEngineTest {
             externalSummary = ExternalStepDaySummary("2026-12-30", 5_400, setOf("com.sec.android.app.shealth"))
         )
         assertEquals(5_400, r.finalSteps)
-        assertEquals(HealthRecordProvenance.RECONCILED, r.provenance)
-        assertTrue(r.usedConservativeFallback)
-        assertTrue(r.dataOrigins.contains("REVO"))
+        assertEquals(HealthRecordProvenance.HEALTH_CONNECT, r.provenance)
+        assertFalse(r.usedConservativeFallback)
+        assertFalse(r.dataOrigins.contains("REVO"))
         assertTrue(r.dataOrigins.contains("com.sec.android.app.shealth"))
     }
 
@@ -86,6 +107,6 @@ class StepReconciliationEngineTest {
         assertEquals(HealthRecordProvenance.HEALTH_CONNECT, all[0].provenance)
         assertEquals("2026-12-30", all[1].date)
         assertEquals(3_400, all[1].finalSteps)
-        assertEquals(HealthRecordProvenance.RECONCILED, all[1].provenance)
+        assertEquals(HealthRecordProvenance.HEALTH_CONNECT, all[1].provenance)
     }
 }

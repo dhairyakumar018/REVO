@@ -75,6 +75,15 @@ interface HealthDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertStepDays(items: List<HcStepDailyEntity>)
 
+    @Query("DELETE FROM hc_step_days WHERE date BETWEEN :first AND :last")
+    suspend fun deleteStepRange(first: String, last: String)
+
+    @Transaction
+    suspend fun replaceStepDays(first: String, last: String, rows: List<HcStepDailyEntity>) {
+        deleteStepRange(first, last)
+        if (rows.isNotEmpty()) upsertStepDays(rows)
+    }
+
     @Query("DELETE FROM hc_step_days")
     suspend fun clearStepDays()
 

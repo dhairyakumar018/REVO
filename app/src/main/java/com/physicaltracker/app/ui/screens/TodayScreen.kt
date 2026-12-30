@@ -661,6 +661,14 @@ fun TodayScreen(
                         style = MaterialTheme.typography.labelSmall,
                         color = c.labelMuted
                     )
+                    state.reconciledDaysByDate[selectedDate.toString()]?.let { day ->
+                        Text("Phone sensor   ${day.localSteps ?: "—"} steps\nHealth Connect   ${day.externalSteps ?: "—"} steps",
+                            color = c.label, style = MaterialTheme.typography.bodyMedium)
+                        if (day.externalSteps != null && day.localSteps != null && day.externalSteps != day.localSteps) {
+                            Text("Using the imported daily total. The phone count is kept separately. Choose a preferred source in Activity Tracking.",
+                                color = c.labelSecondary, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
                     if (com.physicaltracker.app.BuildConfig.DEBUG) {
                         Text(com.physicaltracker.app.ui.activityDiagnostics(state, selectedDate, summary, metrics),
                             style = MaterialTheme.typography.labelSmall, color = c.labelSecondary)

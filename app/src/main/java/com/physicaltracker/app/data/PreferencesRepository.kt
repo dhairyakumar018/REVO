@@ -33,6 +33,7 @@ data class AppSettings(
     val runningCm: Float = 0f,
     val useGps: Boolean = false,
     val backgroundSteps: Boolean = true,
+    val preferredActivityOrigin: String = "",
     val dayStartHour: Int = 0,
     val defaultRestSec: Int = 90,
     val autoStartRestTimer: Boolean = true,
@@ -85,6 +86,7 @@ class PreferencesRepository(private val context: Context) {
         val DAILY_ACTIVITY_CALORIES_GOAL = intPreferencesKey("daily_activity_calories_goal")
         val RUNNING = floatPreferencesKey("running_cm")
         val GPS = booleanPreferencesKey("gps_opt_in")
+        val ACTIVITY_ORIGIN = stringPreferencesKey("activity_origin")
         val BACKGROUND = booleanPreferencesKey("background_steps")
         val HEIGHT_CM = intPreferencesKey("height_cm")
         val USER_WEIGHT_KG = floatPreferencesKey("user_weight_kg")
@@ -144,6 +146,7 @@ class PreferencesRepository(private val context: Context) {
             runningCm = p[Keys.RUNNING] ?: 0f,
             useGps = p[Keys.GPS] ?: false,
             backgroundSteps = p[Keys.BACKGROUND] ?: true,
+            preferredActivityOrigin = p[Keys.ACTIVITY_ORIGIN].orEmpty(),
             stepLengthCm = p[Keys.STEP_LENGTH_CM] ?: (height * 0.415f),
             dayStartHour = p[Keys.DAY_START_HOUR] ?: 0,
             defaultRestSec = (p[Keys.DEFAULT_REST_SEC] ?: 90).coerceIn(15, 600),
@@ -193,6 +196,8 @@ class PreferencesRepository(private val context: Context) {
     suspend fun setDailyStepGoal(goal: Int) = context.settingsStore.edit { it[Keys.DAILY_STEP_GOAL] = goal.coerceAtLeast(0) }
     suspend fun setDailyActiveMinutesGoal(goal: Int) = context.settingsStore.edit { it[Keys.DAILY_ACTIVE_MINUTES_GOAL] = goal.coerceAtLeast(0) }
     suspend fun setDailyActivityCaloriesGoal(goal: Int) = context.settingsStore.edit { it[Keys.DAILY_ACTIVITY_CALORIES_GOAL] = goal.coerceAtLeast(0) }
+    suspend fun selectActivityOrigin(origin: String) = context.settingsStore.edit { it[Keys.ACTIVITY_ORIGIN] = origin }
+
     suspend fun motionProfile(height: Int, kg: Float, walk: Float, run: Float, gps: Boolean, background: Boolean) {
         context.settingsStore.edit {
             if (height in 120..230) it[Keys.HEIGHT_CM] = height else it.remove(Keys.HEIGHT_CM)

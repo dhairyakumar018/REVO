@@ -56,4 +56,10 @@ class ActivityMetricsTest {
         assertEquals(37, days[date.toString()]?.minutes)
         assertEquals(1, days[date.minusDays(1).toString()]?.minutes)
     }
+
+    @Test fun missingCalibrationDoesNotInventDistanceOrEnergy() {
+        val result = ActivityValues().display(1200,0f,0f,DistanceUnit.KM)
+        assertNull(result.distance)
+        assertNull(result.kcal)
+    }
 }

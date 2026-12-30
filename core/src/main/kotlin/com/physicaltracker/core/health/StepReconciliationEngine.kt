@@ -1,7 +1,7 @@
 package com.physicaltracker.core.health
 
 import com.physicaltracker.core.steps.StepDay
-import kotlin.math.max
+
 
 /**
  * Centralized hybrid step reconciliation engine combining REVO's local hardware step counter
@@ -15,8 +15,7 @@ import kotlin.math.max
  *      and added to the external total.
  * 2. If only daily totals exist (or interval timestamps are missing on one or both sides):
  *    - Never blindly sum `local + external` (e.g., 5,200 + 5,400 must NOT become 10,600).
- *    - Use the conservative daily maximum `max(local, external)` marked `RECONCILED` with
- *      `usedConservativeFallback = true`.
+ *    - Prefer a confirmed platform aggregate. Preserve the phone total for diagnostics.
  * 3. Distinguish confirmed zero (`0` with an explicit record) from missing/unavailable (`null`).
  */
 object StepReconciliationEngine {
@@ -37,11 +36,11 @@ object StepReconciliationEngine {
         externalIntervals: List<StepIntervalObservation> = emptyList()
     ): ReconciledDayResult {
         val validLocal = localDailyTotal?.coerceAtLeast(0)
-        val validExt = externalSummary?.takeIf { it.hasConfirmedRecord }?.steps?.coerceAtLeast(0)
+        val validExt = externalSummary?.takeIf { it.date == date && it.hasConfirmedRecord && it.steps >= 0 }?.steps
         val extOrigins = externalSummary?.dataOrigins.orEmpty()
 
         // Case 1: Neither source has any record -> UNAVAILABLE (distinct from confirmed zero)
-        if (validLocal == null && validExt == null && localIntervals.isEmpty() && externalIntervals.isEmpty()) {
+        if (validLocal == null && validExt == null && localIntervals.none { it.isLocal && it.localDate == date && it.endMs > it.startMs && it.steps >= 0 }) {
             return ReconciledDayResult(
                 date = date,
                 finalSteps = null,
@@ -55,11 +54,11 @@ object StepReconciliationEngine {
         }
 
         // Case 2: Interval-level reconciliation when both sides have valid timestamps
-        val usableLocalIntervals = localIntervals.filter { it.endMs > it.startMs && it.steps >= 0 }
-        val usableExtIntervals = externalIntervals.filter { it.endMs > it.startMs && it.steps >= 0 }
+        val usableLocalIntervals = localIntervals.filter { it.isLocal && it.localDate == date && it.endMs > it.startMs && it.steps >= 0 }.distinctBy { it.sourceId }
+        val usableExtIntervals = externalIntervals.filter { !it.isLocal && it.localDate == date && it.endMs > it.startMs && it.steps >= 0 }.distinctBy { it.origin to it.sourceId }
 
-        if (usableLocalIntervals.isNotEmpty() && usableExtIntervals.isNotEmpty()) {
-            val extTotal = validExt ?: usableExtIntervals.sumOf { it.steps }
+        if (validExt != null && usableLocalIntervals.isNotEmpty() && usableExtIntervals.isNotEmpty()) {
+            val extTotal = validExt
             val nonOverlappingLocal = usableLocalIntervals
                 .filter { loc -> usableExtIntervals.none { ext -> intervalsOverlap(loc.startMs, loc.endMs, ext.startMs, ext.endMs) } }
                 .sumOf { it.steps }
@@ -96,35 +95,16 @@ object StepReconciliationEngine {
             )
         }
 
-        // Case 4: External Health Connect only
-        if (validLocal == null) {
-            return ReconciledDayResult(
-                date = date,
-                finalSteps = validExt,
-                localSteps = null,
-                externalSteps = validExt,
-                provenance = HealthRecordProvenance.HEALTH_CONNECT,
-                usedConservativeFallback = false,
-                hasConfirmedZero = validExt == 0,
-                dataOrigins = extOrigins.ifEmpty { setOf("Health Connect") }
-            )
-        }
-
-        // Case 5: Both daily totals exist without complete overlapping interval data -> conservative max fallback
-        val fallbackTotal = max(validLocal, validExt)
-        val origins = buildSet {
-            add("REVO")
-            addAll(extOrigins.ifEmpty { setOf("Health Connect") })
-        }
+        // Daily sensor deltas can span idle gaps and midnight. They cannot prove extra coverage.
         return ReconciledDayResult(
             date = date,
-            finalSteps = fallbackTotal,
+            finalSteps = validExt,
             localSteps = validLocal,
             externalSteps = validExt,
-            provenance = HealthRecordProvenance.RECONCILED,
-            usedConservativeFallback = true,
-            hasConfirmedZero = fallbackTotal == 0,
-            dataOrigins = origins
+            provenance = HealthRecordProvenance.HEALTH_CONNECT,
+            usedConservativeFallback = false,
+            hasConfirmedZero = validExt == 0,
+            dataOrigins = extOrigins.ifEmpty { setOf("Health Connect") }
         )
     }
 

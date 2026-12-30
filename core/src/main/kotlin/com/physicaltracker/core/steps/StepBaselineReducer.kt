@@ -55,13 +55,20 @@ object StepBaselineReducer {
             )
         }
 
-        // No new steps since last sync (avoid redundant DB writes unless day changed).
+        // An unobserved hardware delta spanning two dates cannot be assigned to either day.
+        // Preserve the recorded total and establish the new date's counter baseline.
+        if (baseline.lastDate != currentDate) {
+            return StepBaselineResult(0, safeExisting, StepBaseline(currentDate, safeCounter, newElapsedMs),
+                baselineChanged = true, rebootDetected = false)
+        }
+
+        // No new steps since last sync.
         if (safeCounter == baseline.lastRawCounter) {
             return StepBaselineResult(
                 delta = 0,
                 todaySteps = safeExisting,
                 newBaseline = StepBaseline(currentDate, safeCounter, newElapsedMs),
-                baselineChanged = baseline.lastDate != currentDate,
+                baselineChanged = false,
                 rebootDetected = false
             )
         }
