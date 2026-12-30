@@ -105,6 +105,7 @@ data class TrackerUiState(
     val bodyweight: List<BodyweightEntry> = emptyList(),
     val stepDays: List<StepDay> = emptyList(),
     val reconciledDaysByDate: Map<String, ReconciledDayResult> = emptyMap(),
+    val activityValues: Map<String, com.physicaltracker.core.steps.ActivityValues> = emptyMap(),
     val activeTimeDaysByDate: Map<String, ActiveTimeDayResult> = emptyMap(),
     val todaySlots: IntArray = IntArray(24),
     val allSlotsByDate: Map<String, IntArray> = emptyMap(),
@@ -153,6 +154,7 @@ class TrackerViewModel(application: Application) : AndroidViewModel(application)
         val stepDays: List<ExternalStepDaySummary>,
         val stepIntervalsByDate: Map<String, List<StepIntervalObservation>>,
         val importedWorkouts: List<ImportedWorkoutEntity>,
+        val activityValues: Map<String, com.physicaltracker.core.steps.ActivityValues>,
         val healthRecords: List<ExternalHealthRecordEntity>,
         val checkpoints: List<HcSyncCheckpointEntity>,
         val dataOrigins: List<String>,
@@ -200,6 +202,7 @@ class TrackerViewModel(application: Application) : AndroidViewModel(application)
             stepIntervalsByDate = extIntervals,
             importedWorkouts = h1.third,
             healthRecords = h1.fourth,
+            activityValues = dailyValues(h1.fourth),
             checkpoints = h2.first,
             dataOrigins = h2.second.filter { it.isNotBlank() }.sorted(),
             progress = h2.third,
@@ -252,7 +255,9 @@ class TrackerViewModel(application: Application) : AndroidViewModel(application)
                 origin = w.dataOrigin,
                 label = w.exerciseTypeLabel
             )
-        }
+        } + hc.healthRecords.filter { it.recordType == "INTENSITY" }.map {
+                ActivityInterval(it.externalId, it.startMs, it.endMs, false, it.dataOrigin, intensity = true)
+            }
         val aggActiveMinutesByDate = hc.healthRecords
             .filter { it.recordType == ActiveTimeReconciler.AGG_ACTIVE_TIME_RECORD_TYPE && it.valueDouble != null }
             .associate { it.localDate to (it.valueDouble?.toInt()?.coerceAtLeast(0) ?: 0) }
@@ -295,6 +300,7 @@ class TrackerViewModel(application: Application) : AndroidViewModel(application)
             hcImportProgress = hc.progress,
             importedWorkouts = hc.importedWorkouts,
             healthRecords = hc.healthRecords,
+            activityValues = hc.activityValues,
             hcCheckpoints = hc.checkpoints,
             activeWorkout = active.first,
             savedDraft = savedDraft,
@@ -749,15 +755,15 @@ class TrackerViewModel(application: Application) : AndroidViewModel(application)
     // === SETTINGS ===
 
     fun setWeightUnit(unit: WeightUnit) = viewModelScope.launch { prefs.setWeightUnit(unit) }
-    fun setDistanceUnit(unit: DistanceUnit) = viewModelScope.launch { prefs.setDistanceUnit(unit) }
+    fun setDistanceUnit(unit: DistanceUnit) = viewModelScope.launch { prefs.setDistanceUnit(unit); WidgetUpdater.refresh(app) }
     fun setDailyStepGoal(goal: Int) = viewModelScope.launch {
         prefs.setDailyStepGoal(goal)
-        WidgetUpdater.updateAll(app, uiState.value.todaySteps, goal)
+        WidgetUpdater.refresh(app)
     }
     fun setDailyActiveMinutesGoal(goal: Int) = viewModelScope.launch { prefs.setDailyActiveMinutesGoal(goal) }
     fun setDailyActivityCaloriesGoal(goal: Int) = viewModelScope.launch { prefs.setDailyActivityCaloriesGoal(goal) }
     fun setHeightCm(cm: Int) = viewModelScope.launch { prefs.setHeightCm(cm) }
-    fun setUserWeightKg(kg: Float) = viewModelScope.launch { prefs.setUserWeightKg(kg) }
+    fun setUserWeightKg(kg: Float) = viewModelScope.launch { prefs.setUserWeightKg(kg); WidgetUpdater.refresh(app) }
     fun setDayStartHour(hour: Int) = viewModelScope.launch { prefs.setDayStartHour(hour) }
     fun setDefaultRestSec(sec: Int) = viewModelScope.launch { prefs.setDefaultRestSec(sec) }
     fun setAutoStartRestTimer(enabled: Boolean) = viewModelScope.launch { prefs.setAutoStartRestTimer(enabled) }
@@ -825,7 +831,7 @@ class TrackerViewModel(application: Application) : AndroidViewModel(application)
         stepDao.clearAdjustments()
         prefs.resetStepBaselineOnBoot()
         prefs.saveStepBaseline(_todayIso.value, 0, -1, -1L, System.currentTimeMillis())
-        WidgetUpdater.updateAll(app, 0, uiState.value.settings.dailyStepGoal)
+        WidgetUpdater.refresh(app)
         _statusBanner.value = "Cleared all local step history"
     }
 
