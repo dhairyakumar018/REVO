@@ -20,6 +20,9 @@ All application data stays inside REVO's private Android app storage (Room datab
 
 ## 2. Android Health Connect Permissions
 
+Activity can read distance, active calories and, where supported and granted, moderate and vigorous activity intervals. Debug builds can display a private, on-demand breakdown with timestamps and data origins. This view is never sent to analytics or written to diagnostic logs. Keep it out of public screenshots.
+
+
 - Connection is **completely optional**. REVO works without Health Connect.
 - REVO requests **read-only** permissions only for the categories you enable:
   - *Default ON:* Activity & Steps, Workouts (`ExerciseSessionRecord`), Body Measurements.

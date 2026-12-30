@@ -1,5 +1,10 @@
 # Gradle / Android build outputs
 .gradle/
+.kotlin/
+*.avd/
+*.hprof
+*.sqlite*
+*.db-journal
 build/
 **/build/
 local.properties

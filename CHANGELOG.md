@@ -4,6 +4,12 @@ All notable changes to **REVO** (formerly Physical Tracker / FORMA / Kintempo) a
 
 ## [Unreleased] — Candidate `0.2.0-alpha.1`
 
+### Activity corrections
+
+- Today and Insights use daily imported distance and active calories before step estimates.
+- Recorded active time merges intensity, exercise and local workout intervals. Historical refreshes preserve complete calendar days at chunk boundaries.
+- Catalogue repair counts imported exercises separately from custom and starter rows.
+
 ### Added
 - **REVO Human design system**: deep navy/graphite dark palette (`#10151D` / `#1B2430` / `#24303D`), ember-orange signature accent (`#FF7849`), semantic data colors, designed light mode (`#F3F5F7` / `#FFFFFF` / `#C64B24`), `revo.` wordmark, adaptive/monochrome launcher icons, spacing/radius tokens, and `Reduced motion` setting.
 - **5-destination navigation**: `Today · Plan · Train · Body · Insights` replacing the oversized center floating Play button, with Settings accessible from primary screen headers.
