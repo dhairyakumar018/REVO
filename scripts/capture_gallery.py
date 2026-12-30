@@ -55,16 +55,16 @@ if __name__ == "__main__":
     print(shell("am", "start", "-W", "-n", PACKAGE + "/com.physicaltracker.app.MainActivity"))
     time.sleep(4)
     tap("Skip")
-    images = []
-    for tab in ("Today", "Plan", "Train", "Body", "Insights"):
+    # Replace the five tracked gallery entries only in the disposable CI checkout.
+    import json
+    tabs = ("Today", "Plan", "Train", "Body", "Insights")
+    names = {f"{label.lower()}.png" for label in tabs}
+    manifest = ROOT / "manifest.json"
+    kept = [row for row in json.loads(manifest.read_text(encoding="utf-8")) if row["filename"] not in names]
+    manifest.write_text(json.dumps(kept, indent=2) + "\n", encoding="utf-8")
+    for tab in tabs:
         tap(tab)
         time.sleep(2)
         slug = tab.lower()
+        (ROOT / f"{slug}.png").unlink(missing_ok=True)
         subprocess.run([sys.executable, "scripts/capture_screen.py", slug, "--synthetic"], check=True)
-        images.append(f'<img src="docs/screenshots/{slug}.png" alt="REVO {tab}" width="19%" />')
-    readme = Path("README.md").read_text(encoding="utf-8")
-    gallery = '<p align="center">\n' + "\n".join(images) + "\n</p>"
-    (ROOT.parent.parent / "README.md").write_text(
-        readme.replace("<!-- device-gallery -->", gallery)
-              .replace("Device screenshots are pending.", "Android emulator captures appear below."),
-        encoding="utf-8")

@@ -17,6 +17,7 @@ class PhysicalTrackerApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        com.physicaltracker.app.motion.Recorder.init(this)
         StepSyncManager.schedulePeriodicSync(this)
         appScope.launch {
             SyntheticSeeder.seedFullCatalogueIfNeeded(this@PhysicalTrackerApp, database, preferences)

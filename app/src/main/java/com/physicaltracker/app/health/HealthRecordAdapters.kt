@@ -103,6 +103,7 @@ object HealthRecordAdapters {
     }
 
     fun mapRecord(record: Record, importedMs: Long): MappedHealthItem? {
+        if (record.metadata.dataOrigin.packageName == com.physicaltracker.app.BuildConfig.APPLICATION_ID) return null
         val id = record.metadata.id.ifBlank { return null }
         val origin = record.metadata.dataOrigin.packageName.ifBlank { "Health Connect" }
         val modifiedMs = record.metadata.lastModifiedTime.toEpochMilli()

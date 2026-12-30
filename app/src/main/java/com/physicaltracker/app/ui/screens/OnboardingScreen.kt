@@ -101,7 +101,7 @@ fun OnboardingScreen(
                         color = c.label
                     )
                     Text(
-                        "REVO Human combines low-energy step tracking, focused workout logging, and an interactive muscle atlas — completely offline with no account.",
+                        "REVO Motion tracks activity with your phone. No account or other fitness app is needed. Data stays on this device. Distance and calories may be estimates.",
                         style = MaterialTheme.typography.bodyLarge,
                         color = c.labelSecondary
                     )
@@ -170,7 +170,7 @@ fun OnboardingScreen(
                 else -> {
                     Text("Automatic step counting", style = MaterialTheme.typography.headlineLarge, color = c.label)
                     Text(
-                        "REVO uses your device's low-energy hardware step counter with no persistent notification. Grant physical activity permission to start capturing steps automatically.",
+                        "Allow physical activity for phone step sensors. Android may limit background tracking. Optional live tracking uses a notification.",
                         style = MaterialTheme.typography.bodyLarge,
                         color = c.labelSecondary
                     )

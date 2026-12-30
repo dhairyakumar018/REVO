@@ -36,6 +36,11 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import com.physicaltracker.core.motion.Cadence
+import com.physicaltracker.app.data.MotionRow
+import com.physicaltracker.app.motion.Recorder
+import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel
 import java.time.LocalTime
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
@@ -62,7 +67,8 @@ object StepSyncManager {
     fun checkAvailability(context: Context): SensorAvailability {
         val hasFeature = context.packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_STEP_COUNTER)
         val sm = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
-        val hasSensor = hasFeature && sm?.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) != null
+        val hasSensor = (hasFeature && sm?.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) != null) ||
+            sm?.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR) != null
         if (!hasSensor) return SensorAvailability.SENSOR_MISSING
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val granted = ContextCompat.checkSelfPermission(
@@ -90,6 +96,7 @@ object StepSyncManager {
     suspend fun recordRawCounterReading(
         context: Context,
         rawCounter: Int,
+        detector: Boolean = false,
         elapsedMs: Long = SystemClock.elapsedRealtime(),
         nowMs: Long = System.currentTimeMillis()
     ) = syncMutex.withLock {
@@ -107,7 +114,9 @@ object StepSyncManager {
             lastRawCounter = settings.lastRawStepCounter,
             lastBootElapsedMs = settings.lastBootElapsedMs
         )
-        val res = StepBaselineReducer.apply(
+        val res = if (detector) {
+            com.physicaltracker.core.steps.StepBaselineResult(1, existing + 1, StepBaseline(today, -1, elapsedMs), true, false)
+        } else StepBaselineReducer.apply(
             baseline = baseline,
             newRawCounter = rawCounter,
             newElapsedMs = elapsedMs,
@@ -122,7 +131,7 @@ object StepSyncManager {
         }
         if (res.delta > 0) {
             // Note: credited to sync hour since hardware TYPE_STEP_COUNTER carries no per-step timestamps.
-            val hour = LocalTime.now().hour.coerceIn(0, 23)
+            val hour = java.time.Instant.ofEpochMilli(nowMs).atZone(java.time.ZoneId.systemDefault()).hour
             val prevSlot = db.stepDao().getSlotsForDate(today).firstOrNull { it.slot == hour }?.steps ?: 0
             db.stepDao().upsertSlots(listOf(StepHourlySlotEntity(today, hour, prevSlot + res.delta)))
         }
@@ -141,6 +150,7 @@ object StepSyncManager {
         val sm = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return false
         val sensor = sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) ?: return false
 
+        if (liveListener != null) return true
         val reading = withContext(Dispatchers.Main.immediate) {
             withTimeoutOrNull(ONE_SHOT_TIMEOUT_MS) {
                 suspendCancellableCoroutine<Int> { cont ->
@@ -159,33 +169,87 @@ object StepSyncManager {
             }
         } ?: return false
 
-        recordRawCounterReading(context, reading)
+        if (liveListener == null) recordRawCounterReading(context, reading)
         return true
     }
 
-    /** Call only in Activity ON_RESUME. Automatically unregisters in stopForegroundObservation(). */
-    fun startForegroundObservation(context: Context, onReading: (Int) -> Unit) {
-        stopForegroundObservation()
-        if (checkAvailability(context) != SensorAvailability.AVAILABLE) return
-        val sm = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return
-        val sensor = sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) ?: return
-
-        val listener = object : SensorEventListener {
-            override fun onSensorChanged(event: SensorEvent) {
-                val value = event.values.firstOrNull()?.toInt() ?: return
-                onReading(value)
-            }
-
-            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
-        }
-        sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI, mainHandler)
-        liveSensorManager = sm
-        liveListener = listener
+    private var visible = false
+    private var service = false
+    private val queue = Channel<suspend () -> Unit>(Channel.UNLIMITED)
+    private val consumer = CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+        for (task in queue) try { task() } catch (e: CancellationException) { throw e }
+        catch (_: Exception) { android.util.Log.w("REVO", "Sensor update failed") }
     }
 
-    /** Call in Activity ON_PAUSE so zero sensor listeners run while app is backgrounded. */
+    fun startForegroundObservation(context: Context) {
+        visible = true
+        register(context.applicationContext)
+    }
+
+    fun serviceObservation(context: Context, enabled: Boolean) {
+        service = enabled
+        if (enabled) register(context.applicationContext) else unregisterIfIdle()
+    }
+
+    private fun register(context: Context) {
+        if (liveListener != null || checkAvailability(context) != SensorAvailability.AVAILABLE) return
+        val sm = context.getSystemService(SensorManager::class.java) ?: return
+        val counter = sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)
+        val detector = sm.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR)
+        val cadence = Cadence()
+        var previousTime = 0L
+        var previous = -1
+        var lastEvent = -1L
+        var usingDetector = false
+        var usingCounter = false
+        val listener = object : SensorEventListener {
+            override fun onSensorChanged(event: SensorEvent) {
+                val raw = event.values.firstOrNull()?.toInt() ?: return
+                val isStep = event.sensor.type == Sensor.TYPE_STEP_DETECTOR
+                val now = System.currentTimeMillis()
+                val time = now - (SystemClock.elapsedRealtimeNanos() - event.timestamp) / 1000000
+                if (isStep && (raw != 1 || event.timestamp <= lastEvent)) return
+                if (isStep) lastEvent = event.timestamp
+                val count = if (isStep) 1 else if (previous < 0) 0 else raw - previous
+                val from = if (isStep) time else previousTime
+                if (!isStep) {
+                    if (time < previousTime) return
+                    previous = raw
+                    previousTime = time
+                }
+                val evidence = (isStep || !usingDetector) && count > 0 && time in (now - 15000)..now
+                val span = if (evidence) cadence.sample(time, count, Recorder.inVehicle) else null
+                if (evidence) Recorder.steps(count, from)
+                queue.trySend {
+                    if (!isStep || !usingCounter) recordRawCounterReading(context, raw,
+                        detector = isStep, nowMs = if (isStep) time else now)
+                    if (span != null) AppDatabase.getInstance(context).motionDao().put(
+                        MotionRow(span.id, "", span.mode.name, span.start, span.end, span.steps, null, "done"))
+                }
+            }
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+        }
+        try {
+            if (counter != null) usingCounter = sm.registerListener(listener, counter, SensorManager.SENSOR_DELAY_NORMAL, mainHandler)
+            if (detector != null) usingDetector = sm.registerListener(listener, detector, SensorManager.SENSOR_DELAY_NORMAL, 2000000, mainHandler)
+        } catch (_: SecurityException) {
+            sm.unregisterListener(listener)
+            return
+        }
+        if (usingCounter || usingDetector) {
+            liveSensorManager = sm
+            liveListener = listener
+        }
+    }
+
     fun stopForegroundObservation() {
-        liveListener?.let { l -> liveSensorManager?.unregisterListener(l) }
+        visible = false
+        unregisterIfIdle()
+    }
+
+    private fun unregisterIfIdle() {
+        if (visible || service) return
+        liveListener?.let { liveSensorManager?.unregisterListener(it) }
         liveListener = null
         liveSensorManager = null
     }
@@ -199,7 +263,7 @@ class StepSyncWorker(
         // Always succeed so WorkManager respects low-energy 15-minute cadence instead of backoff-looping
         // on devices where a sensor event is not immediately emitted while stationary.
         runCatching {
-            if (!StepSyncManager.syncOnceFromSensor(applicationContext)) WidgetUpdater.refresh(applicationContext)
+            if (!PreferencesRepository(applicationContext).settingsFlow.first().backgroundSteps || !StepSyncManager.syncOnceFromSensor(applicationContext)) WidgetUpdater.refresh(applicationContext)
         }
         return Result.success()
     }

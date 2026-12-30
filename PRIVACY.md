@@ -11,20 +11,24 @@ REVO is built around **offline-first, privacy-by-design** principles. You own yo
 
 ## 1. Data REVO Accesses and Stores Locally
 
-All application data stays inside REVO's private Android app storage (Room database `physical_tracker.db` and DataStore preferences):
+By default, activity data is kept inside REVO's private Android app storage (Room database `physical_tracker.db` and DataStore preferences):
 
 - **Activity & Steps (`step_*` tables):** Step counts and hourly slot deltas read from your device's hardware `TYPE_STEP_COUNTER` sensor (when `ACTIVITY_RECOGNITION` permission is granted).
 - **Workouts & Body Logs (`gym_*` tables):** Routines, schedules, logged workouts, sets, reps, loads, notes, bodyweight entries, custom exercises, and preferences.
 - **Health Connect Imports (`hc_*` tables, optional):** Only read if you explicitly connect Health Connect and opt into specific categories in **Settings → Health Connect**. Strictly segregated from local REVO tables.
 - **User-Attached Exercise Media (optional):** Persistent read-only SAF document URIs pointing to local photos or videos you choose on your device.
 
+REVO Motion stores timestamped movement intervals, optional calibration and session checkpoints locally. Precise location is requested for GPS workouts only. Accepted route coordinates remain in the private database. Live tracking uses a foreground service. A widget can expose daily totals to anyone able to view its screen. Existing backup files do not include Motion routes or intervals.
+
 ## 2. Android Health Connect Permissions
+
+**Export workouts** separately requests WRITE_EXERCISE. This action shares completed workout types and times with Health Connect, excluding route coordinates. Other apps you authorize may read those sessions. Disconnecting does not delete exported copies.
 
 Activity can read distance, active calories and, where supported and granted, moderate and vigorous activity intervals. Debug builds can display a private, on-demand breakdown with timestamps and data origins. This view is never sent to analytics or written to diagnostic logs. Keep it out of public screenshots.
 
 
 - Connection is **completely optional**. REVO works without Health Connect.
-- REVO requests **read-only** permissions only for the categories you enable:
+- For imports REVO requests read permissions only for the categories you enable:
   - *Default ON:* Activity & Steps, Workouts (`ExerciseSessionRecord`), Body Measurements.
   - *Sensitive (default OFF, explicit opt-in required):* Heart & Recovery, Sleep, Nutrition & Hydration, Other Vitals (body temperature, blood pressure, blood glucose).
 - Historical access beyond 30 days is requested only when supported and granted (`READ_HEALTH_DATA_HISTORY`).

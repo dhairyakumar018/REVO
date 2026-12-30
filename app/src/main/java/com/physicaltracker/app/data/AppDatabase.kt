@@ -22,9 +22,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ImportedWorkoutEntity::class,
         HcStepDailyEntity::class,
         HcStepIntervalEntity::class,
+        MotionRow::class,
         HcSyncCheckpointEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -32,7 +33,17 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun stepDao(): StepDao
     abstract fun healthDao(): HealthDao
 
+    abstract fun motionDao(): MotionDao
+
     companion object {
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""CREATE TABLE IF NOT EXISTS motion (
+                    id TEXT NOT NULL PRIMARY KEY, session TEXT NOT NULL, kind TEXT NOT NULL,
+                    start INTEGER NOT NULL, end INTEGER NOT NULL, steps INTEGER, meters REAL,
+                    state TEXT NOT NULL, route TEXT NOT NULL)""")
+            }
+        }
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE gym_exercises ADD COLUMN localMediaUri TEXT")
@@ -178,7 +189,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "physical_tracker.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .build()
                     .also { instance = it }
             }

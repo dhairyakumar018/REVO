@@ -1,3 +1,7 @@
+## 0.3.0 · Unreleased
+
+Standalone REVO Motion, optional GPS recording, local timeline, calibration and opt-in workout export. Room v5 adds activity intervals without changing existing workout rows.
+
 # Changelog
 
 All notable changes to **REVO** (formerly Physical Tracker / FORMA / Kintempo) are documented here following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).

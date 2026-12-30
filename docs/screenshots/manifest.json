@@ -1,1 +1,52 @@
-[]
+[
+  {
+    "filename": "today.png",
+    "screen": "Today",
+    "version": "0.2.0-debug",
+    "api": "35",
+    "size": "Physical size: 1080x2400",
+    "density": "Physical density: 420",
+    "date": "2026-12-30",
+    "synthetic": true
+  },
+  {
+    "filename": "plan.png",
+    "screen": "Plan",
+    "version": "0.2.0-debug",
+    "api": "35",
+    "size": "Physical size: 1080x2400",
+    "density": "Physical density: 420",
+    "date": "2026-12-30",
+    "synthetic": true
+  },
+  {
+    "filename": "train.png",
+    "screen": "Train",
+    "version": "0.2.0-debug",
+    "api": "35",
+    "size": "Physical size: 1080x2400",
+    "density": "Physical density: 420",
+    "date": "2026-12-30",
+    "synthetic": true
+  },
+  {
+    "filename": "body.png",
+    "screen": "Body",
+    "version": "0.2.0-debug",
+    "api": "35",
+    "size": "Physical size: 1080x2400",
+    "density": "Physical density: 420",
+    "date": "2026-12-30",
+    "synthetic": true
+  },
+  {
+    "filename": "insights.png",
+    "screen": "Insights",
+    "version": "0.2.0-debug",
+    "api": "35",
+    "size": "Physical size: 1080x2400",
+    "density": "Physical density: 420",
+    "date": "2026-12-30",
+    "synthetic": true
+  }
+]

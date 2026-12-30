@@ -180,7 +180,10 @@ private fun PhysicalTrackerRoot(
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { vm.refreshSensorAvailability() }
+    ) {
+        vm.refreshSensorAvailability()
+        StepSyncManager.startForegroundObservation(vm.getApplication())
+    }
 
     val exportJsonLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -218,11 +221,10 @@ private fun PhysicalTrackerRoot(
             when (event) {
                 Lifecycle.Event.ON_RESUME -> {
                     vm.refreshSensorAvailability()
-                    StepSyncManager.startForegroundObservation(context) { raw ->
-                        vm.onRawStepReading(raw)
-                    }
+                    StepSyncManager.startForegroundObservation(context)
                 }
                 Lifecycle.Event.ON_PAUSE -> {
+                    com.physicaltracker.app.motion.Recorder.backgrounded()
                     StepSyncManager.stopForegroundObservation()
                 }
                 else -> Unit
