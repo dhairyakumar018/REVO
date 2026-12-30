@@ -36,7 +36,7 @@ Skip connection to use REVO Motion. Importing uses separate read grants. Health 
 ## Hybrid Step Reconciliation Rules (`StepReconciliationEngine`)
 REVO **never** blindly sums local hardware steps and Health Connect steps (e.g., `5,200 + 5,400 ≠ 10,600`):
 1. **Timestamped interval reconciliation:** When both local and external interval records exist for a day, Health Connect intervals are treated as authoritative for overlapping windows (leveraging HC deduplication across watch/phone apps), and non-overlapping local intervals are preserved and added.
-2. **Conservative fallback:** When only daily totals exist without complete interval timestamps, REVO uses `max(local, external)` marked `RECONCILED` with `usedConservativeFallback = true`.
+2. **Daily priority.** Without complete interval timestamps, REVO uses the confirmed Health Connect daily total when available and otherwise uses the local count.
 3. **Truthful missing vs. zero:** Days without records are `null` (`UNAVAILABLE`), distinct from a confirmed `0` record.
 
 ## Recorded active time
@@ -71,3 +71,11 @@ All imported data is strictly segregated from native `gym_*` and local `step_*` 
 - Native REVO workouts and local hardware steps are never deleted by disconnecting.
 - Original records inside Health Connect or other apps are never modified or deleted.
 - Restoring a JSON backup clears stale change tokens and revalidates permissions to avoid duplicates.
+
+## Activity source selection in 0.3.1
+
+When connected, open Settings → Activity Tracking and choose a preferred exporter. REVO asks Health Connect for the selected app’s daily steps, distance and active energy separately. A missing day or metric falls back to the platform aggregate. The default follows Health Connect priority. A confirmed daily aggregate wins over the phone counter even when smaller. The separate phone count is available by tapping Recorded active time. During a sync delay the imported figure can lag live steps.
+
+Changing preference refreshes the configured authorized history. Deleted platform step totals are removed after successful range reads. Failed reads leave the previous cache intact. REVO keeps phone observations separately. A counter delta straddling a date boundary is excluded because it has no per-step timestamps. This may undercount movement during observation gaps.
+
+Exercise and intensity intervals are reconciled independently. No historical minutes are inferred from a daily step count.
