@@ -2,7 +2,7 @@
   {
     "filename": "today.png",
     "screen": "Today",
-    "version": "0.2.0-debug",
+    "version": "0.3.0-debug",
     "api": "35",
     "size": "Physical size: 1080x2400",
     "density": "Physical density: 420",
@@ -12,7 +12,7 @@
   {
     "filename": "plan.png",
     "screen": "Plan",
-    "version": "0.2.0-debug",
+    "version": "0.3.0-debug",
     "api": "35",
     "size": "Physical size: 1080x2400",
     "density": "Physical density: 420",
@@ -22,7 +22,7 @@
   {
     "filename": "train.png",
     "screen": "Train",
-    "version": "0.2.0-debug",
+    "version": "0.3.0-debug",
     "api": "35",
     "size": "Physical size: 1080x2400",
     "density": "Physical density: 420",
@@ -32,7 +32,7 @@
   {
     "filename": "body.png",
     "screen": "Body",
-    "version": "0.2.0-debug",
+    "version": "0.3.0-debug",
     "api": "35",
     "size": "Physical size: 1080x2400",
     "density": "Physical density: 420",
@@ -42,7 +42,7 @@
   {
     "filename": "insights.png",
     "screen": "Insights",
-    "version": "0.2.0-debug",
+    "version": "0.3.0-debug",
     "api": "35",
     "size": "Physical size: 1080x2400",
     "density": "Physical density: 420",
