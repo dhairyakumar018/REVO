@@ -22,6 +22,13 @@ class RevoSmokeRunner : Instrumentation() {
             val db = Room.inMemoryDatabaseBuilder(targetContext, AppDatabase::class.java).build()
             try {
                 runBlocking {
+                    val motion = db.motionDao()
+                    val draft = com.physicaltracker.app.data.MotionRow("leg","session","WALK",1,2000,2,null,"draft")
+                    repeat(2) { motion.put(draft) }
+                    check(motion.draft().single() == draft)
+                    motion.finish("session")
+                    check(motion.range(0,3000).single() == draft.copy(state="done"))
+                    check(motion.draft().isEmpty())
                     val dao = db.healthDao()
                     val date = "2026-01-01"
                     val row = ExternalHealthRecordEntity("test", "ACTIVITY", "DAY_DISTANCE", "fixture",
