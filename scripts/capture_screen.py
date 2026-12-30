@@ -27,7 +27,7 @@ def main():
 
     if shell("getprop", "ro.kernel.qemu") != "1":
         parser.error("An emulator is required")
-    focus = shell("dumpsys", "window", "windows")
+    focus = shell("dumpsys", "window")
     if not any("mCurrentFocus" in line and PACKAGE + "/" in line for line in focus.splitlines()):
         parser.error("Bring the REVO debug app to the foreground")
     version = re.search(r"versionName=(\S+)", shell("dumpsys", "package", PACKAGE))
