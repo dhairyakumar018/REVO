@@ -37,6 +37,9 @@ import com.physicaltracker.core.health.StepReconciliationEngine
 import com.physicaltracker.core.ui.HomeCardConfig
 import com.physicaltracker.core.ui.HomeLayoutCodec
 import com.physicaltracker.app.widget.WidgetUpdater
+import com.physicaltracker.app.data.MotionRow
+import com.physicaltracker.app.motion.motionDays
+import com.physicaltracker.app.motion.combineValues
 import com.physicaltracker.core.backup.BackupPreview
 import com.physicaltracker.core.backup.BackupSnapshot
 import com.physicaltracker.core.backup.CsvCodec
@@ -78,6 +81,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -105,6 +110,8 @@ data class TrackerUiState(
     val bodyweight: List<BodyweightEntry> = emptyList(),
     val stepDays: List<StepDay> = emptyList(),
     val reconciledDaysByDate: Map<String, ReconciledDayResult> = emptyMap(),
+    val motionDays: Map<String,List<com.physicaltracker.core.motion.Span>> = emptyMap(),
+    val motionHistory: List<MotionRow> = emptyList(),
     val activityValues: Map<String, com.physicaltracker.core.steps.ActivityValues> = emptyMap(),
     val activeTimeDaysByDate: Map<String, ActiveTimeDayResult> = emptyMap(),
     val todaySlots: IntArray = IntArray(24),
@@ -234,8 +241,14 @@ class TrackerViewModel(application: Application) : AndroidViewModel(application)
         ) { w, bw, sd, sl -> Quad(w, bw, sd, sl) },
         combine(_activeWorkout, _restRemaining, _restTotal, _restPaused) { aw, rr, rt, rp -> Quad(aw, rr, rt, rp) },
         combine(_sensorAvailability, _statusBanner, _pendingRestore, _todayIso) { sa, sb, pr, td -> Quad(sa, sb, pr, td) },
-        healthSliceFlow
-    ) { g1, g2, active, misc, hc ->
+        combine(healthSliceFlow, combine(
+            app.database.motionDao().history().distinctUntilChanged(),
+            gymDao.observeWorkouts().distinctUntilChanged(), _todayIso
+        ) { history, gym, _ ->
+            history to motionDays(history, gym.map { it.toDomain() })
+        }.flowOn(Dispatchers.Default)) { hc, data -> Triple(hc, data.first, data.second) }
+    ) { g1, g2, active, misc, motion ->
+        val (hc, history, timeline) = motion
         val todayIso = misc.fourth
         val localDays = g2.third
         val reconciledList = StepReconciliationEngine.reconcileAllDays(
@@ -262,7 +275,9 @@ class TrackerViewModel(application: Application) : AndroidViewModel(application)
             .filter { it.recordType == ActiveTimeReconciler.AGG_ACTIVE_TIME_RECORD_TYPE && it.valueDouble != null }
             .associate { it.localDate to (it.valueDouble?.toInt()?.coerceAtLeast(0) ?: 0) }
         val activeTimeByDate = ActiveTimeReconciler.reconcileAllDays(
-            localWorkouts = g2.first,
+            localWorkouts = g2.first + timeline.values.flatten().filter { it.mode != com.physicaltracker.core.motion.Mode.GYM }.map {
+                com.physicaltracker.core.gym.Workout(id = it.id, date = "", name = it.mode.label, startMs = it.start, endMs = it.end)
+            },
             importedSessions = importedActivityIntervals,
             aggregatedHcMinutesByDate = aggActiveMinutesByDate
         )
@@ -300,7 +315,9 @@ class TrackerViewModel(application: Application) : AndroidViewModel(application)
             hcImportProgress = hc.progress,
             importedWorkouts = hc.importedWorkouts,
             healthRecords = hc.healthRecords,
-            activityValues = hc.activityValues,
+            motionDays = timeline,
+            motionHistory = history.filter { it.session.isNotEmpty() },
+            activityValues = combineValues(hc.activityValues, timeline, g1.first.userWeightKg),
             hcCheckpoints = hc.checkpoints,
             activeWorkout = active.first,
             savedDraft = savedDraft,
@@ -310,7 +327,7 @@ class TrackerViewModel(application: Application) : AndroidViewModel(application)
             pendingRestore = misc.third,
             statusBanner = misc.second
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TrackerUiState())
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TrackerUiState())
 
     private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
 
@@ -826,6 +843,7 @@ class TrackerViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun resetStepHistory() = viewModelScope.launch(Dispatchers.IO) {
+        app.database.motionDao().clearDetected()
         stepDao.clearDays()
         stepDao.clearSlots()
         stepDao.clearAdjustments()

@@ -39,7 +39,7 @@ private val activityTypes = setOf("DAY_DISTANCE", "DAY_ACTIVE_CALORIES", "DISTAN
 internal fun TrackerUiState.activityReport(first: LocalDate, last: LocalDate, steps: Map<String, Int>): String {
     val dates = generateSequence(first) { it.plusDays(1) }.takeWhile { it <= last }.map { it.toString() }.toList()
     val days = dates.map { (activityValues[it] ?: ActivityValues()).display(
-        steps[it], settings.stepLengthCm, settings.userWeightKg, settings.distanceUnit) }
+        steps[it], settings.stepLengthCm, settings.userWeightKg, settings.distanceUnit, settings.runningCm) }
     val minutes = dates.mapNotNull { activeTimeDaysByDate[it]?.minutes }
     fun line(label: String, values: List<Double>, sources: List<String>, format: String): String {
         if (values.isEmpty()) return "$label · Unavailable"
