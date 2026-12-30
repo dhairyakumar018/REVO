@@ -1,17 +1,16 @@
-# Screenshots
+# REVO screenshot gallery
 
-Real Android device/emulator screenshots are not yet committed because this build environment has no attached device or emulator.
+The [capture manifest](manifest.json) contains only genuine device captures. An empty list means no captures have been verified yet.
 
-To capture screenshots using **isolated synthetic data** after installing `app/build/outputs/apk/foss/debug/app-foss-debug.apk`:
+Use the [dedicated emulator](../device-verification.md) with synthetic data and ADB on PATH. Hide notifications, the keyboard and diagnostic views. Open each desired screen manually, wait for animations to settle and run one command per screen from the repository root.
 
 ```powershell
-adb exec-out screencap -p > docs\screenshots\today-dark.png
-adb exec-out screencap -p > docs\screenshots\today-light.png
-adb exec-out screencap -p > docs\screenshots\workout-planner.png
-adb exec-out screencap -p > docs\screenshots\active-workout.png
-adb exec-out screencap -p > docs\screenshots\human-atlas.png
-adb exec-out screencap -p > docs\screenshots\exercise-library.png
-adb exec-out screencap -p > docs\screenshots\exercise-detail.png
-adb exec-out screencap -p > docs\screenshots\training-insights.png
-adb exec-out screencap -p > docs\screenshots\health-connect.png
+python scripts/capture_screen.py today-dark --synthetic
+python scripts/capture_screen.py today-light --synthetic
+python scripts/capture_screen.py workout-plan --synthetic
+python scripts/capture_screen.py exercise-library --synthetic
+python scripts/capture_screen.py human-atlas-front --synthetic
+python scripts/capture_screen.py insights --synthetic
 ```
+
+The script checks emulator status and foreground package, saves the original PNG and records the installed version, API level, display configuration and date. Review every image locally for personal information and third-party media rights before linking it from the README. Never publish real health records or diagnostic screens.
