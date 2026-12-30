@@ -83,7 +83,7 @@ object HealthConnectManager {
             HealthPermission.getReadPermission(ElevationGainedRecord::class),
             HealthPermission.getReadPermission(SpeedRecord::class),
             HealthPermission.getReadPermission(WheelchairPushesRecord::class)
-        )
+        ) + if (IntensityReader.available()) setOf(IntensityReader.PERMISSION) else emptySet()
         HealthDataCategory.WORKOUTS -> setOf(
             HealthPermission.getReadPermission(ExerciseSessionRecord::class)
         )
@@ -130,7 +130,11 @@ object HealthConnectManager {
 
     suspend fun grantedPermissions(context: Context): Set<String> {
         val client = getClientOrNull(context) ?: return emptySet()
-        return runCatching { client.permissionController.getGrantedPermissions() }.getOrDefault(emptySet())
+        val granted = runCatching { client.permissionController.getGrantedPermissions() }.getOrDefault(emptySet())
+        // Older AndroidX clients may only enumerate permissions for types they know.
+        return if (IntensityReader.available() && context.checkSelfPermission(IntensityReader.PERMISSION) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) granted + IntensityReader.PERMISSION else granted
     }
 
     suspend fun hasHistoryPermission(context: Context): Boolean {

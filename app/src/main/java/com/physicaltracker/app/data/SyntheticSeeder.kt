@@ -170,7 +170,7 @@ object SyntheticSeeder {
             ?: return@withContext
 
         val currentVersion = prefs.settingsFlow.first().catalogueVersion
-        val existingCount = db.gymDao().exerciseCount()
+        val existingCount = db.gymDao().importedExerciseCount()
         if (currentVersion == manifest.catalogueVersion && existingCount >= manifest.importedCanonicalExercises) {
             return@withContext
         }

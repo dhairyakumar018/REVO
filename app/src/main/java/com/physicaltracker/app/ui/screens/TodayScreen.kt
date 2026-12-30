@@ -1,5 +1,7 @@
 package com.physicaltracker.app.ui.screens
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -137,6 +139,9 @@ fun TodayScreen(
         }
     }
 
+    val values = state.activityValues[selectedDate.toString()] ?: com.physicaltracker.core.steps.ActivityValues()
+    val metrics = values.display(effectiveStepDays.firstOrNull { it.date == selectedDate.toString() }?.steps,
+        state.settings.stepLengthCm, state.settings.userWeightKg, state.settings.distanceUnit)
     val weekStrip = remember(selectedDate, today, effectiveStepDays, state.workouts, state.settings.dailyStepGoal) {
         DailyActivityCalculator.weekDays(
             weekContaining = selectedDate,
@@ -400,9 +405,9 @@ fun TodayScreen(
                             Spacer(Modifier.height(12.dp))
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 RevoMetricBlock(
-                                    label = "Distance (est.)",
-                                    value = String.format(Locale.getDefault(), "%.2f %s", summary.estimatedDistance, state.settings.distanceUnit.label),
-                                    detail = "from stride",
+                                    label = "Distance",
+                                    value = metrics.distance?.let { String.format(Locale.getDefault(), "%.2f %s", it, state.settings.distanceUnit.label) } ?: "—",
+                                    detail = metrics.distanceSource,
                                     modifier = Modifier.weight(1f)
                                 )
                                 val activeValue = summary.activeTimeMinutes?.let { "$it min" } ?: "—"
@@ -410,11 +415,11 @@ fun TodayScreen(
                                     com.physicaltracker.core.health.HealthRecordProvenance.RECONCILED -> "REVO + HC"
                                     com.physicaltracker.core.health.HealthRecordProvenance.EXTERNAL_APP,
                                     com.physicaltracker.core.health.HealthRecordProvenance.HEALTH_CONNECT -> "Health Connect"
-                                    com.physicaltracker.core.health.HealthRecordProvenance.LOCAL_REVO -> "logged gym"
-                                    com.physicaltracker.core.health.HealthRecordProvenance.UNAVAILABLE -> "no records"
+                                    com.physicaltracker.core.health.HealthRecordProvenance.LOCAL_REVO -> "Local workout"
+                                    com.physicaltracker.core.health.HealthRecordProvenance.UNAVAILABLE -> "Unavailable"
                                 }
                                 RevoMetricBlock(
-                                    label = "Active time ⓘ",
+                                    label = "Recorded active time",
                                     value = activeValue,
                                     detail = activeDetail,
                                     modifier = Modifier
@@ -422,19 +427,23 @@ fun TodayScreen(
                                         .clickable(role = Role.Button) { showActiveTimeInfo = true }
                                 )
                                 RevoMetricBlock(
-                                    label = "Act. cal (est.)",
-                                    value = "${numberFmt.format(summary.estimatedActivityCalories)} kcal",
-                                    detail = "step estimate",
+                                    label = "Active calories",
+                                    value = metrics.kcal?.let { "${numberFmt.format(it)} kcal" } ?: "—",
+                                    detail = metrics.energySource,
                                     modifier = Modifier.weight(1f)
                                 )
                             }
                             val dayProv = state.reconciledDaysByDate[selectedDate.toString()]
                             if (dayProv != null && dayProv.finalSteps != null) {
                                 Spacer(Modifier.height(10.dp))
-                                val src = dayProv.dataOrigins.takeIf { it.isNotEmpty() }?.joinToString(", ")
-                                val fallback = if (dayProv.usedConservativeFallback) " (daily max)" else ""
+                                val source = when (dayProv.provenance) {
+                                    com.physicaltracker.core.health.HealthRecordProvenance.LOCAL_REVO -> "Device sensor"
+                                    com.physicaltracker.core.health.HealthRecordProvenance.RECONCILED -> "Device sensor + Health Connect"
+                                    com.physicaltracker.core.health.HealthRecordProvenance.UNAVAILABLE -> "Unavailable"
+                                    else -> "Health Connect"
+                                }
                                 Text(
-                                    text = "Source: ${dayProv.provenance.label}${if (src != null) " · $src" else ""}$fallback",
+                                    text = "Steps · $source",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = c.labelMuted
                                 )
@@ -638,21 +647,23 @@ fun TodayScreen(
         AlertDialog(
             onDismissRequest = { showActiveTimeInfo = false },
             containerColor = c.surfaceRaised,
-            title = { Text("How Active Time is calculated", color = c.label) },
+            title = { Text("Recorded active time", color = c.label) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "REVO reconciles recorded activity duration from local REVO workouts and Health Connect exercise sessions (walking, running, cycling, sports, gym, swimming, etc.).",
+                        "Includes timed local workouts, Health Connect exercise sessions and available moderate or vigorous activity intervals. Everyday movement may be missing.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = c.labelSecondary
                     )
                     Text(
-                        "• Overlapping sessions across apps are merged by timestamp so duplicate workouts are not double-counted.\n" +
-                            "• When Health Connect provides ExerciseSessionRecord.EXERCISE_DURATION_TOTAL, recorded pauses are excluded.\n" +
-                            "• Active Time is never fabricated from step counts. Shows — when no timed records exist for a day.",
+                        "Overlaps count once. Exercise totals account for pauses. Distance covers all imported activities. Active calories exclude resting energy.",
                         style = MaterialTheme.typography.labelSmall,
                         color = c.labelMuted
                     )
+                    if (com.physicaltracker.app.BuildConfig.DEBUG) {
+                        Text(com.physicaltracker.app.ui.activityDiagnostics(state, selectedDate, summary, metrics),
+                            style = MaterialTheme.typography.labelSmall, color = c.labelSecondary)
+                    }
                     if (activeRec != null) {
                         Text(
                             "This day: local ${activeRec.localMinutes}m · Health Connect ${activeRec.importedMinutes}m · deduplicated ${activeRec.overlapDeduplicatedMinutes}m overlap.",

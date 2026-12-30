@@ -16,42 +16,97 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 
-class CompactStepWidgetProvider : AppWidgetProvider() {
-    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        CoroutineScope(Dispatchers.IO).launch {
-            val s = PreferencesRepository(context).settingsFlow.first()
-            WidgetUpdater.updateCompact(context, manager, ids, s.todayStepsCache, s.dailyStepGoal)
-        }
-    }
-}
+import com.physicaltracker.app.data.AppDatabase
+import com.physicaltracker.app.ui.dailyValues
+import com.physicaltracker.core.health.ExternalStepDaySummary
+import com.physicaltracker.core.health.StepReconciliationEngine
+import com.physicaltracker.core.steps.ActivityValues
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.time.LocalDate
+import java.util.Locale
 
-class RingStepWidgetProvider : AppWidgetProvider() {
+class CompactStepWidgetProvider : RevoWidgetProvider()
+class RingStepWidgetProvider : RevoWidgetProvider()
+class ActivityWidgetProvider : RevoWidgetProvider()
+
+abstract class RevoWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
-            val s = PreferencesRepository(context).settingsFlow.first()
-            WidgetUpdater.updateRing(context, manager, ids, s.todayStepsCache, s.dailyStepGoal)
+            try {
+                WidgetUpdater.refresh(context.applicationContext)
+            } finally {
+                pending.finish()
+            }
         }
     }
 }
 
 object WidgetUpdater {
-    fun updateAll(context: Context, steps: Int, goal: Int) {
+    private val lock = Mutex()
+
+    suspend fun refresh(context: Context) = withContext(Dispatchers.IO) {
+        try {
+            lock.withLock { render(context.applicationContext) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // A removed widget or unavailable launcher must not fail a sensor or health sync.
+            android.util.Log.w("RevoWidgets", "Widget refresh unavailable")
+        }
+    }
+
+    private suspend fun render(context: Context) {
         val manager = AppWidgetManager.getInstance(context)
-        val compactIds = manager.getAppWidgetIds(ComponentName(context, CompactStepWidgetProvider::class.java))
-        if (compactIds.isNotEmpty()) updateCompact(context, manager, compactIds, steps, goal)
-        val ringIds = manager.getAppWidgetIds(ComponentName(context, RingStepWidgetProvider::class.java))
-        if (ringIds.isNotEmpty()) updateRing(context, manager, ringIds, steps, goal)
+        fun ids(type: Class<*>) = manager.getAppWidgetIds(ComponentName(context, type))
+        val compact = ids(CompactStepWidgetProvider::class.java)
+        val ring = ids(RingStepWidgetProvider::class.java)
+        val activity = ids(ActivityWidgetProvider::class.java)
+        if (compact.isEmpty() && ring.isEmpty() && activity.isEmpty()) return
+
+        val settings = PreferencesRepository(context).settingsFlow.first()
+        val today = LocalDate.now().toString()
+        val db = AppDatabase.getInstance(context)
+        val local = db.stepDao().getDay(today)?.steps
+            ?: settings.todayStepsCache.takeIf { settings.currentDate == today && it > 0 }
+        val imported = db.healthDao().stepsOn(today)?.let {
+            ExternalStepDaySummary(today, it.steps, hasConfirmedRecord = it.hasConfirmedRecord)
+        }
+        val steps = StepReconciliationEngine.reconcileDay(today, local, imported).finalSteps
+        val goal = settings.dailyStepGoal
+        if (compact.isNotEmpty()) updateCompact(context, manager, compact, steps, goal)
+        if (ring.isNotEmpty()) updateRing(context, manager, ring, steps, goal)
+        if (activity.isEmpty()) return
+
+        val metrics = (dailyValues(db.healthDao().widgetMetrics(today))[today] ?: ActivityValues())
+            .display(steps, settings.stepLengthCm, settings.userWeightKg, settings.distanceUnit)
+        fun prefix(source: String) = if (source == "Estimated") "Est. " else ""
+        val distance = metrics.distance?.let {
+            prefix(metrics.distanceSource) + String.format(Locale.getDefault(), "%.2f %s", it, settings.distanceUnit.label)
+        } ?: "— ${settings.distanceUnit.label}"
+        val energy = metrics.kcal?.let { prefix(metrics.energySource) + "$it active kcal" } ?: "— active kcal"
+        val pending = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val views = RemoteViews(context.packageName, R.layout.widget_activity).apply {
+            setTextViewText(R.id.widget_steps, (steps?.let { NumberFormat.getIntegerInstance().format(it) } ?: "—") + " steps")
+            setTextViewText(R.id.widget_details, "$distance   ·   $energy")
+            setProgressBar(R.id.widget_ring_progress, goal.coerceAtLeast(1), if (goal > 0) steps ?: 0 else 0, false)
+            setOnClickPendingIntent(R.id.widget_root, pending)
+        }
+        manager.updateAppWidget(activity, views)
     }
 
     internal fun updateCompact(
         context: Context,
         manager: AppWidgetManager,
         ids: IntArray,
-        steps: Int,
+        steps: Int?,
         goal: Int
     ) {
-        val formatted = NumberFormat.getIntegerInstance().format(steps)
-        val pct = if (goal > 0) ((steps.toFloat() / goal) * 100f).toInt().coerceAtLeast(0) else 0
+        val formatted = steps?.let { NumberFormat.getIntegerInstance().format(it) } ?: "—"
+        val pct = if (goal > 0 && steps != null) ((steps.toFloat() / goal) * 100f).toInt().coerceAtLeast(0) else 0
         val pending = PendingIntent.getActivity(
             context, 0, Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -59,7 +114,7 @@ object WidgetUpdater {
         ids.forEach { id ->
             val views = RemoteViews(context.packageName, R.layout.widget_compact).apply {
                 setTextViewText(R.id.widget_steps, formatted)
-                setTextViewText(R.id.widget_goal, if (goal > 0) "steps · $pct% goal" else "steps today")
+                setTextViewText(R.id.widget_goal, if (steps == null) "Steps unavailable" else if (goal > 0) "steps · $pct% goal" else "steps today")
                 setOnClickPendingIntent(R.id.widget_root, pending)
             }
             manager.updateAppWidget(id, views)
@@ -70,11 +125,11 @@ object WidgetUpdater {
         context: Context,
         manager: AppWidgetManager,
         ids: IntArray,
-        steps: Int,
+        steps: Int?,
         goal: Int
     ) {
-        val formatted = NumberFormat.getIntegerInstance().format(steps)
-        val pct = if (goal > 0) ((steps.toFloat() / goal) * 100f).toInt().coerceIn(0, 100) else 0
+        val formatted = steps?.let { NumberFormat.getIntegerInstance().format(it) } ?: "—"
+        val pct = if (goal > 0 && steps != null) ((steps.toFloat() / goal) * 100f).toInt().coerceIn(0, 100) else 0
         val pending = PendingIntent.getActivity(
             context, 0, Intent(context, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -83,7 +138,7 @@ object WidgetUpdater {
             val views = RemoteViews(context.packageName, R.layout.widget_ring).apply {
                 setTextViewText(R.id.widget_ring_steps, formatted)
                 setProgressBar(R.id.widget_ring_progress, 100, pct, false)
-                setTextViewText(R.id.widget_ring_pct, if (goal > 0) "$pct% of goal" else "no goal set")
+                setTextViewText(R.id.widget_ring_pct, if (steps == null) "Steps unavailable" else if (goal > 0) "$pct% of goal" else "no goal set")
                 setOnClickPendingIntent(R.id.widget_ring_root, pending)
             }
             manager.updateAppWidget(id, views)

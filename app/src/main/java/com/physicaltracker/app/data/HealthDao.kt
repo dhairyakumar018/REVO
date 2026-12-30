@@ -9,6 +9,12 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface HealthDao {
+    @Query("SELECT * FROM hc_step_days WHERE date = :date")
+    suspend fun stepsOn(date: String): HcStepDailyEntity?
+
+    @Query("SELECT * FROM hc_records WHERE localDate = :date AND recordType IN ('DISTANCE','ACTIVE_CALORIES','DAY_DISTANCE','DAY_ACTIVE_CALORIES')")
+    suspend fun widgetMetrics(date: String): List<ExternalHealthRecordEntity>
+
     // --- Generic health records ---
     @Query("SELECT * FROM hc_records ORDER BY localDate DESC, startMs DESC")
     fun observeAllRecords(): Flow<List<ExternalHealthRecordEntity>>
@@ -27,6 +33,18 @@ interface HealthDao {
 
     @Query("DELETE FROM hc_records WHERE recordType = :recordType AND localDate BETWEEN :startDate AND :endDate")
     suspend fun deleteRecordsByTypeInRange(recordType: String, startDate: String, endDate: String)
+
+    @Transaction
+    suspend fun replaceDays(type: String, first: String, last: String, rows: List<ExternalHealthRecordEntity>) {
+        deleteRecordsByTypeInRange(type, first, last)
+        if (rows.isNotEmpty()) upsertRecords(rows)
+    }
+
+    @Query("DELETE FROM hc_records WHERE recordType = :type AND startMs >= :start AND endMs <= :end AND importedMs < :sync")
+    suspend fun pruneMeasurements(type: String, start: Long, end: Long, sync: Long)
+
+    @Query("DELETE FROM hc_workouts WHERE startMs >= :start AND endMs <= :end AND importedMs < :sync")
+    suspend fun pruneSessions(start: Long, end: Long, sync: Long)
 
     @Query("DELETE FROM hc_records")
     suspend fun clearRecords()

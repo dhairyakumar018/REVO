@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">REVO</string>
-    <string name="widget_compact_label">Steps Compact</string>
-    <string name="widget_ring_label">Steps Goal Ring</string>
+    <string name="widget_compact_label">REVO · Steps</string>
+    <string name="widget_ring_label">REVO · Step goal</string>
+    <string name="widget_today">Steps today</string>
+    <string name="widget_activity">REVO · Daily activity</string>
+    <string name="widget_day_label">REVO  /  TODAY</string>
+    <string name="widget_activity_placeholder">Distance  ·  Active calories</string>
 </resources>

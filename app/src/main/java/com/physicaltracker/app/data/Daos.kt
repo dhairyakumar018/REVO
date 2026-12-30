@@ -11,8 +11,8 @@ interface GymDao {
     @Query("SELECT * FROM gym_exercises ORDER BY name ASC")
     fun observeExercises(): Flow<List<GymExerciseEntity>>
 
-    @Query("SELECT COUNT(*) FROM gym_exercises")
-    suspend fun exerciseCount(): Int
+    @Query("SELECT COUNT(*) FROM gym_exercises WHERE id GLOB 'og-*' AND isCustom = 0")
+    suspend fun importedExerciseCount(): Int
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertExercises(items: List<GymExerciseEntity>)

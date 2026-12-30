@@ -1,0 +1,52 @@
+"""Capture REVO tabs only on a disposable GitHub Actions emulator."""
+import os
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+from capture_screen import PACKAGE, ROOT
+
+
+def shell(*args):
+    return subprocess.check_output(["adb", "-e", "shell", *args], timeout=25).decode()
+
+
+def tap(label):
+    for _ in range(8):
+        time.sleep(1)
+        shell("uiautomator", "dump", "/data/local/tmp/revo-gallery.xml")
+        tree = ET.fromstring(shell("cat", "/data/local/tmp/revo-gallery.xml"))
+        candidates = []
+        for node in tree.iter("node"):
+            if node.get("package") != PACKAGE or label not in (node.get("text"), node.get("content-desc")):
+                continue
+            x, y, right, bottom = map(int, re.findall(r"\d+", node.get("bounds")))
+            candidates.append(((bottom + y) // 2, (right + x) // 2))
+        if candidates:
+            y, x = max(candidates)
+            shell("input", "tap", str(x), str(y))
+            return
+    raise RuntimeError(f"Missing REVO control {label}")
+
+
+if __name__ == "__main__":
+    if os.getenv("GITHUB_ACTIONS") != "true" or shell("getprop", "ro.kernel.qemu").strip() != "1":
+        sys.exit("Use only on the isolated CI emulator.")
+    shell("am", "start", "-W", "-n", PACKAGE + "/com.physicaltracker.app.MainActivity")
+    tap("Skip")
+    images = []
+    for tab in ("Today", "Plan", "Train", "Body", "Insights"):
+        tap(tab)
+        time.sleep(2)
+        slug = tab.lower()
+        subprocess.run([sys.executable, "scripts/capture_screen.py", slug, "--synthetic"], check=True)
+        images.append(f'<img src="docs/screenshots/{slug}.png" alt="REVO {tab}" width="19%" />')
+    readme = Path("README.md").read_text(encoding="utf-8")
+    gallery = '<p align="center">\n' + "\n".join(images) + "\n</p>"
+    (ROOT.parent.parent / "README.md").write_text(
+        readme.replace("<!-- device-gallery -->", gallery)
+              .replace("Device screenshots are pending.", "Android emulator captures appear below."),
+        encoding="utf-8")
