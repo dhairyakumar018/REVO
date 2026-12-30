@@ -18,7 +18,7 @@
   <p><em>Your training. Your health. Your data.</em></p>
 
   <p>
-    <a href="https://github.com/dhairyakumar018/REVO/releases">Download Pre-Release</a> ·
+    <a href="https://github.com/dhairyakumar018/REVO/releases/download/v0.2.0-alpha.1/app-foss-debug.apk">Download 0.2.0 alpha APK</a> ·
     <a href="#features">Features</a> ·
     <a href="#health-connect">Health Connect</a> ·
     <a href="#build-from-source">Build</a> ·
@@ -28,13 +28,36 @@
 
 ---
 
+## REVO Motion · 0.3 development build
+
+REVO works offline without a fitness account or a companion app. In **Settings → Activity Tracking**, check your phone’s step sensors and optionally enter weight, height or calibrated step lengths.
+
+- **Today → Timeline** shows when REVO detected walking or running and how those intervals overlap recorded workouts.
+- **Record activity** starts a walk, run, ride, indoor cardio session or other timer. Outdoor modes offer GPS, moving time, speed and pace. Pause for breaks.
+- **Insights** includes activity history and custom date ranges. Strength training, the Exercise Encyclopedia and Human Atlas work without sensor permissions.
+
+Hardware and Android background limits affect coverage. Automatic detection uses step cadence. It cannot reliably classify every journey. Read the [tracking guide](docs/activity-tracking.md), [calculations](docs/motion-engine.md) and [validation procedure](docs/testing.md). The older APK linked above predates Motion.
+
 ## Explore REVO Human
+
+### Screenshots
+
+<p align="center">
+<a href="docs/screenshots/today.png"><img src="docs/screenshots/today.png" width="19%" alt="Today"></a>
+<a href="docs/screenshots/plan.png"><img src="docs/screenshots/plan.png" width="19%" alt="Plan"></a>
+<a href="docs/screenshots/train.png"><img src="docs/screenshots/train.png" width="19%" alt="Train"></a>
+<a href="docs/screenshots/body.png"><img src="docs/screenshots/body.png" width="19%" alt="Body"></a>
+<a href="docs/screenshots/insights.png"><img src="docs/screenshots/insights.png" width="19%" alt="Insights"></a>
+</p>
+
+*Today · Plan · Train · Human Atlas · Insights*
+
+Captured on an Android 15 emulator with an empty profile (0.2.0). Select a screen to see the full image.
 
 ![REVO Human Atlas with front and back muscle highlights and three widget layout previews](docs/assets/revo-atlas-widgets.svg)
 
-*The atlas uses REVO’s [MuscleMap paths](NOTICE.md). The widget illustrations use sample data. Device screenshots are pending.*
+*The atlas uses REVO’s [MuscleMap paths](NOTICE.md). The widget illustrations use sample data.*
 
-<!-- device-gallery -->
 
 | Today | Plan and Train | Insights |
 | --- | --- | --- |
@@ -50,7 +73,7 @@ Most fitness apps require accounts, upload health data to remote servers, clutte
 REVO takes a quieter approach:
 - **You own your data** — private local Room database, local JSON/CSV backups, zero accounts or cloud servers.
 - **Offline-first** — the default `foss` build requests no `INTERNET` permission.
-- **Low-energy tracking** — uses Android's hardware step counter (`TYPE_STEP_COUNTER`) and `WorkManager` with no ongoing foreground service notification.
+- **Low-energy tracking** — uses step hardware and deferred snapshots. Live background observation and workout recording use a foreground notification.
 - **Honest metrics** — starts clean with zero fake history, labels estimates clearly, and distinguishes missing data from recorded `0`s.
 - **Built for training** — combines strength logging, anatomical muscle exploration, and offline calculators in one focused app.
 
@@ -126,7 +149,7 @@ Primary navigation uses five destinations: **Today · Plan · Train · Body · I
 ## Installation
 
 ### Pre-Release APK
-A public pre-release is available on GitHub: **[REVO Releases](https://github.com/dhairyakumar018/REVO/releases)** (`v0.1.0-alpha.1` debug pre-release; newer builds are available as CI artifacts from the [GitHub Actions workflow](https://github.com/dhairyakumar018/REVO/actions/workflows/ci.yml)).
+A public pre-release is available on GitHub: **[REVO Releases](https://github.com/dhairyakumar018/REVO/releases)** (`v0.2.0-alpha.1` debug pre-release; newer builds are available as CI artifacts from the [GitHub Actions workflow](https://github.com/dhairyakumar018/REVO/actions/workflows/ci.yml)).
 
 - **Minimum Android version:** Android 8.0 Oreo (API 26)
 - **Target SDK:** Android 15 (API 35)
@@ -211,7 +234,8 @@ Requires **JDK 21** and the **Android SDK** (`platforms;android-35`, `build-tool
 - [x] Exercise comparison, technique journal, and conservative progressive overload suggestions
 
 ### In Progress / Pending Verification
-- [ ] Physical Android device verification and real `docs/screenshots/` captures
+- [x] Android emulator captures of all five main tabs
+- [ ] Physical Android device verification
 - [ ] Full-text SQLite FTS4 search indexing & custom collection creation UI
 
 ### Planned
