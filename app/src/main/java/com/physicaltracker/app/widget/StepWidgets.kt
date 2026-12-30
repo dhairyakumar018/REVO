@@ -80,8 +80,16 @@ object WidgetUpdater {
         if (ring.isNotEmpty()) updateRing(context, manager, ring, steps, goal)
         if (activity.isEmpty()) return
 
-        val metrics = (dailyValues(db.healthDao().widgetMetrics(today))[today] ?: ActivityValues())
-            .display(steps, settings.stepLengthCm, settings.userWeightKg, settings.distanceUnit)
+        val date = LocalDate.parse(today)
+        val zone = java.time.ZoneId.systemDefault()
+        val since = date.atStartOfDay(zone).toInstant().toEpochMilli()
+        val until = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val timeline = com.physicaltracker.app.motion.motionDays(db.motionDao().range(since, until),
+            db.gymDao().timedWorkouts(since, until).map { w -> with(com.physicaltracker.app.data.DomainMappers) { w.toDomain() } })
+        val values = com.physicaltracker.app.motion.combineValues(dailyValues(db.healthDao().widgetMetrics(today)),
+            timeline, settings.userWeightKg)
+        val metrics = (values[today] ?: ActivityValues()).display(steps, settings.stepLengthCm,
+            settings.userWeightKg, settings.distanceUnit, settings.runningCm)
         fun prefix(source: String) = if (source == "Estimated") "Est. " else ""
         val distance = metrics.distance?.let {
             prefix(metrics.distanceSource) + String.format(Locale.getDefault(), "%.2f %s", it, settings.distanceUnit.label)
